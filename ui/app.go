@@ -42,7 +42,6 @@ const (
 type msgLoginDone struct {
 	token string
 	uuid  string
-	debug string
 	err   error
 }
 
@@ -117,8 +116,7 @@ type Model struct {
 
 	// error
 	errMsg   string
-	errFatal bool   // true: error screen leads back to login (no usable session)
-	jwtDebug string // JWT claim keys for diagnosis
+	errFatal bool // true: error screen leads back to login (no usable session)
 
 	// scroll offset for content views
 	scrollOffset int
@@ -221,12 +219,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case msgLoginDone:
 		if msg.err != nil {
 			m = m.fail(msg.err)
-			m.jwtDebug = msg.debug
 			return m, nil
 		}
 		m.token = msg.token
 		m.uuid = msg.uuid
-		m.jwtDebug = msg.debug
 		m.client.SetToken(msg.token)
 		m.loading = "Chargement du profil..."
 		m.state = stateLoading
@@ -497,18 +493,12 @@ func (m Model) doLogin() (Model, tea.Cmd) {
 		}
 		// PROGRES JWT: try multiple candidate fields for the UUID
 		uuid := extractUUID(claims)
-		// Build debug string of all claim keys for error diagnosis
-		keys := make([]string, 0, len(claims))
-		for k := range claims {
-			keys = append(keys, k)
-		}
-		debugInfo := fmt.Sprintf("Champs JWT: [%s]  UUID: %q", strings.Join(keys, ", "), uuid)
 		_ = config.Save(config.Credentials{
 			Username: username,
 			Token:    token,
 			UUID:     uuid,
 		})
-		return msgLoginDone{token: token, uuid: uuid, debug: debugInfo}
+		return msgLoginDone{token: token, uuid: uuid}
 	})
 }
 
@@ -998,11 +988,6 @@ func (m Model) viewError() string {
 	lines = append(lines, Danger.Render("Une erreur est survenue"))
 	lines = append(lines, "")
 	lines = append(lines, lipgloss.NewStyle().Foreground(colorFg).Render(m.errMsg))
-
-	if m.jwtDebug != "" {
-		lines = append(lines, "")
-		lines = append(lines, Subtle.Render(m.jwtDebug))
-	}
 
 	lines = append(lines, "")
 	lines = append(lines, Subtle.Render("Appuyez sur Entree ou Echap pour revenir"))

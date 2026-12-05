@@ -63,6 +63,10 @@ Without installing: `make run`
 
 > The screenshots above use fictional data.
 
+## Disclaimer
+
+This is an **unofficial** project. It is not affiliated with, endorsed by, or supported by the Algerian Ministry of Higher Education (MESRS) or the PROGRES platform. It only uses your own account, with your own credentials, to read your own data.
+
 ## Project structure
 
 ```
