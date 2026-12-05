@@ -76,3 +76,7 @@ models/   data types
 ui/       terminal interface (Bubble Tea)
 main.go   entry point
 ```
+
+## License
+
+[MIT](LICENSE)
