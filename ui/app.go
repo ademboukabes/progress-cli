@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -116,6 +117,7 @@ type Model struct {
 
 	// error
 	errMsg   string
+	errFatal bool   // true: error screen leads back to login (no usable session)
 	jwtDebug string // JWT claim keys for diagnosis
 
 	// scroll offset for content views
@@ -218,8 +220,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgLoginDone:
 		if msg.err != nil {
-			m.state = stateError
-			m.errMsg = msg.err.Error()
+			m = m.fail(msg.err)
 			m.jwtDebug = msg.debug
 			return m, nil
 		}
@@ -233,14 +234,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgDiasDone:
 		if msg.err != nil {
-			m.state = stateError
-			m.errMsg = msg.err.Error()
-			return m, nil
+			return m.fail(msg.err), nil
 		}
 		if len(msg.dias) == 0 {
-			m.state = stateError
-			m.errMsg = "Aucune inscription universitaire trouvee pour ce compte."
-			return m, nil
+			return m.fail(fmt.Errorf("aucune inscription universitaire trouvee pour ce compte")), nil
 		}
 		m.dias = msg.dias
 		m.individu = msg.info
@@ -251,9 +248,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgNotesDone:
 		if msg.err != nil {
-			m.state = stateError
-			m.errMsg = msg.err.Error()
-			return m, nil
+			return m.fail(msg.err), nil
 		}
 		m.notesExamen = msg.notes
 		m.state = stateNotes
@@ -262,9 +257,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgCCDone:
 		if msg.err != nil {
-			m.state = stateError
-			m.errMsg = msg.err.Error()
-			return m, nil
+			return m.fail(msg.err), nil
 		}
 		m.notesCC = msg.notes
 		m.state = stateCC
@@ -273,9 +266,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgBilansDone:
 		if msg.err != nil {
-			m.state = stateError
-			m.errMsg = msg.err.Error()
-			return m, nil
+			return m.fail(msg.err), nil
 		}
 		m.bilansSem = msg.bilans
 		m.bilanAnnuel = msg.bilan
@@ -285,9 +276,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgGroupsDone:
 		if msg.err != nil {
-			m.state = stateError
-			m.errMsg = msg.err.Error()
-			return m, nil
+			return m.fail(msg.err), nil
 		}
 		m.groups = msg.groups
 		m.state = stateGroups
@@ -375,8 +364,12 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "ctrl+c", "q":
 			return m, tea.Quit
 		case "esc", "b", "enter":
-			m.state = stateLogin
 			m.errMsg = ""
+			if !m.errFatal {
+				m.state = stateMenu
+				return m, nil
+			}
+			m.state = stateLogin
 			m.inputs[0].SetValue("")
 			m.inputs[1].SetValue("")
 			m.focusIdx = 0
@@ -444,6 +437,19 @@ func (m Model) menuSelect() (Model, tea.Cmd) {
 		return m, tea.Quit
 	}
 	return m, nil
+}
+
+// fail switches to the error screen. The error is fatal (back to login) when
+// there is no loaded session or the server rejected the token.
+func (m Model) fail(err error) Model {
+	m.state = stateError
+	m.errMsg = err.Error()
+	m.errFatal = len(m.dias) == 0 || errors.Is(err, api.ErrUnauthorized)
+	if errors.Is(err, api.ErrUnauthorized) {
+		_ = config.Clear()
+		m.dias = nil
+	}
+	return m
 }
 
 // ---------------------------------------------------------------------------
@@ -735,9 +741,9 @@ func (m Model) viewNotes() string {
 	cols := []Column{
 		{Header: "Matiere", Width: 32},
 		{Header: "Coeff", Width: 6, Right: true},
-		{Header: "Session", Width: 8},
+		{Header: "Session", Width: 10},
 		{Header: "Note", Width: 7, Right: true},
-		{Header: "Statut", Width: 14},
+		{Header: "Statut", Width: 18},
 	}
 
 	// Group by session
@@ -745,29 +751,33 @@ func (m Model) viewNotes() string {
 	session2 := []Row{}
 	for _, n := range m.notesExamen {
 		sess := "S1"
-		if n.Session == 2 {
+		if n.IsRattrapage() {
 			sess = "Rattrapage"
 		}
-		status := "—"
-		if n.AbsenceJustifiee {
-			status = Warning.Render("Absent(e)")
-		} else if n.Note >= 10 {
+		note := Subtle.Render("—")
+		var status string
+		switch {
+		case n.Note == nil:
+			status = Warning.Render("Absent / non saisi")
+		case *n.Note >= 10:
+			note = GradeStyle(*n.Note)
 			status = Success.Render("Valide")
-		} else {
+		default:
+			note = GradeStyle(*n.Note)
 			status = Danger.Render("Non valide")
 		}
 
 		row := Row{
-			truncate(n.LibelleMatiere, 32),
+			truncate(strings.TrimSpace(n.LibelleMatiere), 32),
 			FormatFloat(n.Coefficient),
 			sess,
-			GradeStyle(n.Note),
+			note,
 			status,
 		}
-		if n.Session == 1 {
-			session1 = append(session1, row)
-		} else {
+		if n.IsRattrapage() {
 			session2 = append(session2, row)
+		} else {
+			session1 = append(session1, row)
 		}
 	}
 
@@ -872,6 +882,10 @@ func (m Model) viewBilans() string {
 			body.WriteString("\n")
 		}
 		body.WriteString("\n")
+	}
+
+	if len(m.bilansSem) == 0 && m.bilanAnnuel.Moyenne == 0 && m.bilanAnnuel.TypeDecisionLibelleFr == "" {
+		body.WriteString(Subtle.Render("Aucun releve disponible pour cette annee."))
 	}
 
 	// Annual bilan

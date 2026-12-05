@@ -1,5 +1,7 @@
 package models
 
+import "strings"
+
 // IndividuInfo represents the student's civil identity from /api/infos/bac/{uuid}/individu
 type IndividuInfo struct {
 	ID            int    `json:"id"`
@@ -7,7 +9,7 @@ type IndividuInfo struct {
 	PrenomLatin   string `json:"prenomLatin"`
 	NomArabe      string `json:"nomArabe"`
 	PrenomArabe   string `json:"prenomArabe"`
-	DateNaissance string `json:"individuDateNaissance"`
+	DateNaissance string `json:"dateNaissance"`
 	LieuNaissance string `json:"lieuNaissance"`
 	NSS           string `json:"nss"`
 }
@@ -32,12 +34,16 @@ type Dia struct {
 
 // NoteExamen represents a single exam grade from /api/infos/planningSession/dia/{cardId}/noteExamens
 type NoteExamen struct {
-	LibelleMatiere    string  `json:"mcLibelleFr"`
-	Note              float64 `json:"note"`
-	Coefficient       float64 `json:"coefficient"`
-	Session           int     `json:"session"`
-	DateLimiteRecours string  `json:"dateLimiteRecours"`
-	AbsenceJustifiee  bool    `json:"absenceJustifiee"`
+	LibelleMatiere    string   `json:"mcLibelleFr"`
+	Note              *float64 `json:"noteExamen"` // nil when absent / not yet entered
+	Coefficient       float64  `json:"rattachementMcCoefficient"`
+	SessionIntitule   string   `json:"planningSessionIntitule"` // "session_1" or "rattrappage"
+	DateLimiteRecours string   `json:"dateLimiteDepotRecours"`
+}
+
+// IsRattrapage reports whether the grade belongs to the make-up session.
+func (n NoteExamen) IsRattrapage() bool {
+	return strings.Contains(strings.ToLower(n.SessionIntitule), "ratt")
 }
 
 // NoteCC represents a continuous assessment grade from /api/infos/controleContinue/dia/{cardId}/notesCC
@@ -88,9 +94,9 @@ type BilanAnnuelEntry struct {
 
 // Group represents a student's section/group from /api/infos/dia/{cardId}/groups
 type Group struct {
-	LibelleSection string `json:"libelleSection"`
-	LibelleGroupe  string `json:"libelleGroupe"`
-	CodePeriode    string `json:"codePeriode"`
+	LibelleSection string `json:"nomSection"`
+	LibelleGroupe  string `json:"nomGroupePedagogique"`
+	CodePeriode    string `json:"periodeLibelleLongLt"`
 }
 
 // Session holds the runtime state of the authenticated user.

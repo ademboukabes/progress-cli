@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,9 @@ import (
 )
 
 const baseURL = "https://progres.mesrs.dz"
+
+// ErrUnauthorized is returned when the stored token is no longer accepted.
+var ErrUnauthorized = errors.New("session expirée, veuillez vous reconnecter")
 
 // Client wraps HTTP interactions with the PROGRES API.
 type Client struct {
@@ -130,7 +134,7 @@ func (c *Client) get(path string) ([]byte, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized {
-		return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
+		return nil, ErrUnauthorized
 	}
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, fmt.Errorf("ressource introuvable")
@@ -215,7 +219,8 @@ func (c *Client) GetPeriodeBilans(uuid string, cardID int) ([]models.PeriodeBila
 	return decode[[]models.PeriodeBilan](data)
 }
 
-// GetBilanAnnuel fetches the annual summary. The API returns an array; we return the last entry.
+// GetBilanAnnuel fetches the annual summary. The API returns an array; we return the last entry
+// (or a zero value when nothing is published yet).
 func (c *Client) GetBilanAnnuel(uuid string, cardID int) (models.BilanAnnuelEntry, error) {
 	data, err := c.get(fmt.Sprintf("/api/infos/bac/%s/dia/%d/annuel/bilan", uuid, cardID))
 	if err != nil {
@@ -226,7 +231,8 @@ func (c *Client) GetBilanAnnuel(uuid string, cardID int) (models.BilanAnnuelEntr
 		return models.BilanAnnuelEntry{}, err
 	}
 	if len(entries) == 0 {
-		return models.BilanAnnuelEntry{}, fmt.Errorf("aucun bilan annuel disponible")
+		// Not an error: the current year simply has no annual summary yet.
+		return models.BilanAnnuelEntry{}, nil
 	}
 	return entries[len(entries)-1], nil
 }
