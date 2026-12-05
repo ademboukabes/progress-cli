@@ -1,28 +1,30 @@
 # PROGRES CLI
 
-Consulte tes notes **PROGRES (WebEtu)** directement depuis le terminal, sans ouvrir l'application mobile.
+Check your **PROGRES (WebEtu)** grades right from the terminal, without opening the mobile app.
 
 <p align="center">
-  <img src="docs/menu.svg" alt="Menu principal" width="420">
-  <img src="docs/notes.svg" alt="Notes d'examens" width="620">
+  <img src="docs/menu.svg" alt="Main menu" width="420">
+  <img src="docs/notes.svg" alt="Exam grades" width="620">
 </p>
 
-## Fonctionnalités
+## Features
 
-- **Notes d'examens** : session normale et rattrapage, avec le statut Validé / Non validé
-- **Relevé de notes** par semestre : UE, matières, coefficients, crédits
-- **Bilan annuel** : moyenne, crédits et décision du jury
-- **Contrôle continu**, **profil**, **section et groupe**
-- Plusieurs années universitaires
-- Session mémorisée : pas besoin de se reconnecter à chaque fois
+- **Exam grades**: regular and make-up (rattrapage) sessions, with pass / fail status
+- **Semester transcripts**: teaching units (UE), subjects, coefficients, credits
+- **Annual summary**: average, credits and jury decision
+- **Continuous assessment**, **profile**, **section and group**
+- Multiple academic years
+- Remembered session: no need to log in every time
 
 <p align="center">
-  <img src="docs/releve.svg" alt="Relevé de notes et bilan annuel" width="620">
+  <img src="docs/releve.svg" alt="Transcript and annual summary" width="620">
 </p>
+
+> The interface is in French, like PROGRES itself.
 
 ## Installation
 
-Il faut [Go](https://go.dev/dl/) 1.27 ou plus récent.
+Requires [Go](https://go.dev/dl/) 1.27 or newer.
 
 ```bash
 git clone https://github.com/ademboukabes/progress-cli.git
@@ -30,43 +32,43 @@ cd progress-cli
 make install
 ```
 
-Le binaire `progress` est installé dans `$(go env GOPATH)/bin`. Vérifie que ce dossier est dans ton `PATH`.
+The `progress` binary is installed in `$(go env GOPATH)/bin`. Make sure that folder is in your `PATH`.
 
-## Utilisation
+## Usage
 
 ```bash
 progress
 ```
 
-Connecte-toi avec ton **matricule** et ton **mot de passe PROGRES**, puis navigue dans le menu.
+Log in with your **student ID** (matricule) and your **PROGRES password**, then use the menu.
 
-Sans installer : `make run`
+Without installing: `make run`
 
-## Raccourcis
+## Keyboard shortcuts
 
-| Touche              | Action             |
-|---------------------|--------------------|
-| `↑` `↓` / `j` `k`   | Naviguer, défiler  |
-| `Entrée`            | Sélectionner       |
-| `PgUp` / `PgDn`     | Défiler d'une page |
-| `b` / `Échap`       | Retour au menu     |
-| `q` / `Ctrl+C`      | Quitter            |
+| Key                 | Action              |
+|---------------------|---------------------|
+| `↑` `↓` / `j` `k`   | Navigate, scroll    |
+| `Enter`             | Select              |
+| `PgUp` / `PgDn`     | Scroll one page     |
+| `b` / `Esc`         | Back to menu        |
+| `q` / `Ctrl+C`      | Quit                |
 
-## Confidentialité
+## Privacy
 
-- Ton mot de passe n'est **jamais enregistré**.
-- Seul le jeton de session est stocké, dans `~/.config/progress-cli/session.json` (lisible par toi seul).
-- **Se déconnecter** dans le menu supprime ce fichier.
-- L'application parle uniquement au serveur officiel `progres.mesrs.dz`.
+- Your password is **never stored**.
+- Only the session token is saved, in `~/.config/progress-cli/session.json` (readable by you only).
+- **Se deconnecter** (log out) in the menu deletes that file.
+- The app only talks to the official server, `progres.mesrs.dz`.
 
-> Les captures ci-dessus utilisent des données fictives.
+> The screenshots above use fictional data.
 
-## Structure
+## Project structure
 
 ```
-api/      client HTTP de l'API PROGRES
-config/   sauvegarde de la session
-models/   types de données
-ui/       interface terminal (Bubble Tea)
-main.go   point d'entrée
+api/      HTTP client for the PROGRES API
+config/   session persistence
+models/   data types
+ui/       terminal interface (Bubble Tea)
+main.go   entry point
 ```
