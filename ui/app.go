@@ -675,7 +675,7 @@ func (m Model) viewMenu() string {
 	header := lipgloss.JoinVertical(lipgloss.Left,
 		Logo(),
 		Spacer(1),
-		SessionBar(fullName, dia.AnneeAcademiqueCode, 54),
+		SessionBar(fullName, dia.AnneeAcademiqueCode, 52),
 	)
 
 	// Menu items

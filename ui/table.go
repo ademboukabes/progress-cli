@@ -49,13 +49,14 @@ func Table(cols []Column, rows []Row) string {
 	// Separator line
 	sepParts := make([]string, len(cols))
 	for i, col := range cols {
-		sepParts[i] = strings.Repeat("─", col.Width+2)
+		sepParts[i] = strings.Repeat("─", col.Width)
 	}
 
 	var sb strings.Builder
 	sb.WriteString(strings.Join(headerCells, separatorStyle.Render("  ")))
 	sb.WriteString("\n")
-	sb.WriteString(separatorStyle.Render(strings.Join(sepParts, "┼")))
+	// one underline per column, separated like the cells so they line up
+	sb.WriteString(separatorStyle.Render(strings.Join(sepParts, "  ")))
 	sb.WriteString("\n")
 
 	for ri, row := range rows {
