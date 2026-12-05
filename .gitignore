@@ -1,0 +1,6 @@
+progress
+/progress-cli
+*.exe
+.DS_Store
+.env
+session.json

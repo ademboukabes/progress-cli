@@ -1,0 +1,245 @@
+package api
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"time"
+
+	"progress-cli/models"
+)
+
+const baseURL = "https://progres.mesrs.dz"
+
+// Client wraps HTTP interactions with the PROGRES API.
+type Client struct {
+	http  *http.Client
+	token string
+}
+
+// NewClient creates a new API client with sensible timeouts.
+func NewClient() *Client {
+	return &Client{
+		http: &http.Client{Timeout: 20 * time.Second},
+	}
+}
+
+// SetToken configures the bearer token for subsequent requests.
+func (c *Client) SetToken(token string) {
+	c.token = token
+}
+
+// ---------------------------------------------------------------------------
+// Authentication
+// ---------------------------------------------------------------------------
+
+// Login authenticates with username/password and returns the raw JWT token.
+func (c *Client) Login(username, password string) (string, error) {
+	body, _ := json.Marshal(map[string]string{
+		"username": username,
+		"password": password,
+	})
+	resp, err := c.http.Post(
+		baseURL+"/api/authentication/v1/",
+		"application/json",
+		bytes.NewReader(body),
+	)
+	if err != nil {
+		return "", fmt.Errorf("connexion impossible: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusUnauthorized {
+		return "", fmt.Errorf("identifiants incorrects")
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("erreur serveur (%d)", resp.StatusCode)
+	}
+
+	var result struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return "", fmt.Errorf("réponse invalide: %w", err)
+	}
+	if result.Token == "" {
+		return "", fmt.Errorf("token vide reçu")
+	}
+	return result.Token, nil
+}
+
+// ParseJWTClaims extracts the payload from a JWT without signature verification.
+func ParseJWTClaims(token string) (map[string]json.RawMessage, error) {
+	parts := splitN(token, ".", 3)
+	if len(parts) != 3 {
+		return nil, fmt.Errorf("token JWT malformé")
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return nil, fmt.Errorf("décodage JWT impossible: %w", err)
+	}
+	var claims map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return nil, fmt.Errorf("parsing JWT: %w", err)
+	}
+	return claims, nil
+}
+
+func splitN(s, sep string, n int) []string {
+	var parts []string
+	for i := 0; i < n-1; i++ {
+		idx := indexByte(s, sep[0])
+		if idx < 0 {
+			break
+		}
+		parts = append(parts, s[:idx])
+		s = s[idx+1:]
+	}
+	parts = append(parts, s)
+	return parts
+}
+
+func indexByte(s string, b byte) int {
+	for i := 0; i < len(s); i++ {
+		if s[i] == b {
+			return i
+		}
+	}
+	return -1
+}
+
+// ---------------------------------------------------------------------------
+// Internal helpers
+// ---------------------------------------------------------------------------
+
+func (c *Client) get(path string) ([]byte, error) {
+	req, err := http.NewRequest("GET", baseURL+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("authorization", c.token)
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("requête échouée: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusUnauthorized {
+		return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("ressource introuvable")
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("erreur API (%d)", resp.StatusCode)
+	}
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("lecture réponse: %w", err)
+	}
+	return data, nil
+}
+
+func decode[T any](data []byte) (T, error) {
+	var v T
+	if err := json.Unmarshal(data, &v); err != nil {
+		return v, fmt.Errorf("décodage JSON: %w", err)
+	}
+	return v, nil
+}
+
+// ---------------------------------------------------------------------------
+// Profile & Identity
+// ---------------------------------------------------------------------------
+
+// GetIndividu fetches the student's civil identity.
+func (c *Client) GetIndividu(uuid string) (models.IndividuInfo, error) {
+	data, err := c.get("/api/infos/bac/" + uuid + "/individu")
+	if err != nil {
+		return models.IndividuInfo{}, err
+	}
+	return decode[models.IndividuInfo](data)
+}
+
+// ---------------------------------------------------------------------------
+// Enrollments
+// ---------------------------------------------------------------------------
+
+// GetDias fetches the list of university enrollments (DIAs).
+func (c *Client) GetDias(uuid string) ([]models.Dia, error) {
+	data, err := c.get("/api/infos/bac/" + uuid + "/dias")
+	if err != nil {
+		return nil, err
+	}
+	return decode[[]models.Dia](data)
+}
+
+// ---------------------------------------------------------------------------
+// Grades
+// ---------------------------------------------------------------------------
+
+// GetNotesExamen fetches exam grades for a given DIA card ID.
+func (c *Client) GetNotesExamen(cardID int) ([]models.NoteExamen, error) {
+	data, err := c.get(fmt.Sprintf("/api/infos/planningSession/dia/%d/noteExamens", cardID))
+	if err != nil {
+		return nil, err
+	}
+	return decode[[]models.NoteExamen](data)
+}
+
+// GetNotesCC fetches continuous assessment grades for a given DIA card ID.
+func (c *Client) GetNotesCC(cardID int) ([]models.NoteCC, error) {
+	data, err := c.get(fmt.Sprintf("/api/infos/controleContinue/dia/%d/notesCC", cardID))
+	if err != nil {
+		return nil, err
+	}
+	return decode[[]models.NoteCC](data)
+}
+
+// ---------------------------------------------------------------------------
+// Transcripts
+// ---------------------------------------------------------------------------
+
+// GetPeriodeBilans fetches the semester-level grade reports.
+func (c *Client) GetPeriodeBilans(uuid string, cardID int) ([]models.PeriodeBilan, error) {
+	data, err := c.get(fmt.Sprintf("/api/infos/bac/%s/dias/%d/periode/bilans", uuid, cardID))
+	if err != nil {
+		return nil, err
+	}
+	return decode[[]models.PeriodeBilan](data)
+}
+
+// GetBilanAnnuel fetches the annual summary. The API returns an array; we return the last entry.
+func (c *Client) GetBilanAnnuel(uuid string, cardID int) (models.BilanAnnuelEntry, error) {
+	data, err := c.get(fmt.Sprintf("/api/infos/bac/%s/dia/%d/annuel/bilan", uuid, cardID))
+	if err != nil {
+		return models.BilanAnnuelEntry{}, err
+	}
+	entries, err := decode[[]models.BilanAnnuelEntry](data)
+	if err != nil {
+		return models.BilanAnnuelEntry{}, err
+	}
+	if len(entries) == 0 {
+		return models.BilanAnnuelEntry{}, fmt.Errorf("aucun bilan annuel disponible")
+	}
+	return entries[len(entries)-1], nil
+}
+
+// ---------------------------------------------------------------------------
+// Groups & Schedule
+// ---------------------------------------------------------------------------
+
+// GetGroups fetches the student's section and TD/TP group assignments.
+func (c *Client) GetGroups(cardID int) ([]models.Group, error) {
+	data, err := c.get(fmt.Sprintf("/api/infos/dia/%d/groups", cardID))
+	if err != nil {
+		return nil, err
+	}
+	return decode[[]models.Group](data)
+}
