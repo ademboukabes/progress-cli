@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -64,6 +66,7 @@ type msgCCDone struct {
 type msgBilansDone struct {
 	bilans []models.PeriodeBilan
 	bilan  models.BilanAnnuelEntry
+	toEnd  bool // open scrolled to the annual summary at the bottom
 	err    error
 }
 
@@ -115,8 +118,7 @@ type Model struct {
 	loading string // what are we loading
 
 	// error
-	errMsg   string
-	errFatal bool // true: error screen leads back to login (no usable session)
+	errMsg string
 
 	// scroll offset for content views
 	scrollOffset int
@@ -172,7 +174,20 @@ func NewModel(client *api.Client) Model {
 	}
 
 	// Try to restore saved session
-	if creds, err := config.Load(); err == nil && creds.Token != "" {
+	creds, err := config.Load()
+	if err == nil && creds.Username != "" {
+		m.inputs[0].SetValue(creds.Username)
+	}
+	if err == nil && creds.Token != "" && tokenExpired(creds.Token) {
+		// Do not even try: the server would answer 401.
+		_ = config.Clear()
+		m.errMsg = "Session expiree, veuillez vous reconnecter"
+		if creds.Username != "" {
+			m.focusIdx = 1
+			m.inputs[0].Blur()
+			m.inputs[1].Focus()
+		}
+	} else if err == nil && creds.Token != "" {
 		m.token = creds.Token
 		m.uuid = creds.UUID
 		if !looksLikeUUID(m.uuid) {
@@ -218,8 +233,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgLoginDone:
 		if msg.err != nil {
-			m = m.fail(msg.err)
-			return m, nil
+			return m.fail(msg.err)
 		}
 		m.token = msg.token
 		m.uuid = msg.uuid
@@ -230,10 +244,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgDiasDone:
 		if msg.err != nil {
-			return m.fail(msg.err), nil
+			return m.fail(msg.err)
 		}
 		if len(msg.dias) == 0 {
-			return m.fail(fmt.Errorf("aucune inscription universitaire trouvee pour ce compte")), nil
+			return m.fail(fmt.Errorf("aucune inscription universitaire trouvee pour ce compte"))
 		}
 		m.dias = msg.dias
 		m.individu = msg.info
@@ -244,7 +258,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgNotesDone:
 		if msg.err != nil {
-			return m.fail(msg.err), nil
+			return m.fail(msg.err)
 		}
 		m.notesExamen = msg.notes
 		m.state = stateNotes
@@ -253,7 +267,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgCCDone:
 		if msg.err != nil {
-			return m.fail(msg.err), nil
+			return m.fail(msg.err)
 		}
 		m.notesCC = msg.notes
 		m.state = stateCC
@@ -262,25 +276,43 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case msgBilansDone:
 		if msg.err != nil {
-			return m.fail(msg.err), nil
+			return m.fail(msg.err)
 		}
 		m.bilansSem = msg.bilans
 		m.bilanAnnuel = msg.bilan
 		m.state = stateBilans
 		m.scrollOffset = 0
+		if msg.toEnd {
+			m.scrollOffset = m.maxScroll()
+		}
 		return m, nil
 
 	case msgGroupsDone:
 		if msg.err != nil {
-			return m.fail(msg.err), nil
+			return m.fail(msg.err)
 		}
 		m.groups = msg.groups
+		sort.SliceStable(m.groups, func(i, j int) bool {
+			return m.groups[i].CodePeriode < m.groups[j].CodePeriode
+		})
 		m.state = stateGroups
 		m.scrollOffset = 0
 		return m, nil
 
 	case tea.KeyMsg:
 		return m.handleKey(msg)
+
+	case tea.MouseMsg:
+		if m.isContentState() && msg.Action == tea.MouseActionPress {
+			switch msg.Button {
+			case tea.MouseButtonWheelUp:
+				m.scrollBy(-3)
+				return m, nil
+			case tea.MouseButtonWheelDown:
+				m.scrollBy(3)
+				return m, nil
+			}
+		}
 	}
 
 	// Propagate to inputs when on login screen
@@ -293,6 +325,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch m.state {
+
+	// ---- Loading: requests can take a while, always allow quitting ----
+	case stateLoading:
+		if msg.String() == "ctrl+c" {
+			return m, tea.Quit
+		}
 
 	// ---- Login ----
 	case stateLogin:
@@ -340,18 +378,17 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.state = stateMenu
 			m.scrollOffset = 0
 		case "up", "k":
-			if m.scrollOffset > 0 {
-				m.scrollOffset--
-			}
+			m.scrollBy(-1)
 		case "down", "j":
-			m.scrollOffset++
+			m.scrollBy(1)
 		case "pgup":
-			m.scrollOffset -= 10
-			if m.scrollOffset < 0 {
-				m.scrollOffset = 0
-			}
+			m.scrollBy(-m.visibleHeight())
 		case "pgdown":
-			m.scrollOffset += 10
+			m.scrollBy(m.visibleHeight())
+		case "home", "g":
+			m.scrollOffset = 0
+		case "end", "G":
+			m.scrollOffset = m.maxScroll()
 		}
 
 	// ---- Error ----
@@ -361,16 +398,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "esc", "b", "enter":
 			m.errMsg = ""
-			if !m.errFatal {
-				m.state = stateMenu
-				return m, nil
-			}
-			m.state = stateLogin
-			m.inputs[0].SetValue("")
-			m.inputs[1].SetValue("")
-			m.focusIdx = 0
-			m.inputs[0].Focus()
-			m.inputs[1].Blur()
+			m.state = stateMenu
 		}
 	}
 
@@ -414,7 +442,7 @@ func (m Model) menuSelect() (Model, tea.Cmd) {
 		return m, tea.Batch(m.spin.Tick, func() tea.Msg {
 			bilans, _ := m.client.GetPeriodeBilans(m.uuid, dia.ID)
 			annuel, err := m.client.GetBilanAnnuel(m.uuid, dia.ID)
-			return msgBilansDone{bilans: bilans, bilan: annuel, err: err}
+			return msgBilansDone{bilans: bilans, bilan: annuel, toEnd: true, err: err}
 		})
 	case 4: // Profile
 		m.state = stateProfile
@@ -435,17 +463,31 @@ func (m Model) menuSelect() (Model, tea.Cmd) {
 	return m, nil
 }
 
-// fail switches to the error screen. The error is fatal (back to login) when
-// there is no loaded session or the server rejected the token.
-func (m Model) fail(err error) Model {
-	m.state = stateError
-	m.errMsg = err.Error()
-	m.errFatal = len(m.dias) == 0 || errors.Is(err, api.ErrUnauthorized)
+// fail reports an error. Without a usable session (nothing loaded yet, or the
+// server rejected the token) it goes back to the login form with the message
+// shown inline and the username kept; otherwise it shows the error screen,
+// which leads back to the menu.
+func (m Model) fail(err error) (Model, tea.Cmd) {
 	if errors.Is(err, api.ErrUnauthorized) {
+		err = api.ErrUnauthorized // drop wrapping context, the message says it all
 		_ = config.Clear()
 		m.dias = nil
+		m.token = ""
+		m.client.SetToken("")
 	}
-	return m
+	if len(m.dias) == 0 {
+		m.state = stateLogin
+		m.errMsg = err.Error()
+		m.inputs[1].SetValue("")
+		m.focusIdx = 0
+		if strings.TrimSpace(m.inputs[0].Value()) != "" {
+			m.focusIdx = 1
+		}
+		return m.syncFocus()
+	}
+	m.state = stateError
+	m.errMsg = err.Error()
+	return m, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -474,7 +516,12 @@ func (m Model) doLogin() (Model, tea.Cmd) {
 
 	if username == "" || password == "" {
 		m.errMsg = "Veuillez remplir tous les champs"
-		return m, nil
+		// Put the cursor on the first empty field so typing lands there.
+		m.focusIdx = 1
+		if username == "" {
+			m.focusIdx = 0
+		}
+		return m.syncFocus()
 	}
 
 	m.state = stateLoading
@@ -537,16 +584,9 @@ func (m Model) View() string {
 		return m.viewLoading()
 	case stateMenu:
 		return m.viewMenu()
-	case stateNotes:
-		return m.viewNotes()
-	case stateCC:
-		return m.viewCC()
-	case stateBilans, stateBilanAnnuel:
-		return m.viewBilans()
-	case stateProfile:
-		return m.viewProfile()
-	case stateGroups:
-		return m.viewGroups()
+	case stateNotes, stateCC, stateBilans, stateBilanAnnuel, stateProfile, stateGroups:
+		title, body := m.content()
+		return m.contentView(title, body)
 	case stateError:
 		return m.viewError()
 	}
@@ -722,7 +762,7 @@ func (m Model) viewMenu() string {
 // View — Notes examens
 // ---------------------------------------------------------------------------
 
-func (m Model) viewNotes() string {
+func (m Model) bodyNotes() (string, string) {
 	title := "Notes d'examens"
 	if len(m.dias) > 0 {
 		title += "  —  " + m.dias[m.selDia].AnneeAcademiqueCode
@@ -751,10 +791,10 @@ func (m Model) viewNotes() string {
 			status = Warning.Render("Absent / non saisi")
 		case *n.Note >= 10:
 			note = GradeStyle(*n.Note)
-			status = Success.Render("Valide")
+			status = Success.Render(">= 10")
 		default:
 			note = GradeStyle(*n.Note)
-			status = Danger.Render("Non valide")
+			status = Danger.Render("< 10")
 		}
 
 		row := Row{
@@ -784,14 +824,14 @@ func (m Model) viewNotes() string {
 		body.WriteString(Subtle.Render("Aucune note disponible pour cette periode."))
 	}
 
-	return m.contentView(title, body.String())
+	return title, body.String()
 }
 
 // ---------------------------------------------------------------------------
 // View — Controle Continu
 // ---------------------------------------------------------------------------
 
-func (m Model) viewCC() string {
+func (m Model) bodyCC() (string, string) {
 	title := "Controle continu"
 
 	cols := []Column{
@@ -816,14 +856,14 @@ func (m Model) viewCC() string {
 		body.WriteString(Subtle.Render("Aucune note de controle continu disponible."))
 	}
 
-	return m.contentView(title, body.String())
+	return title, body.String()
 }
 
 // ---------------------------------------------------------------------------
 // View — Bilans semestriels
 // ---------------------------------------------------------------------------
 
-func (m Model) viewBilans() string {
+func (m Model) bodyBilans() (string, string) {
 	title := "Releve de notes & Bilan annuel"
 
 	var body strings.Builder
@@ -896,14 +936,14 @@ func (m Model) viewBilans() string {
 		}
 	}
 
-	return m.contentView(title, body.String())
+	return title, body.String()
 }
 
 // ---------------------------------------------------------------------------
 // View — Profil
 // ---------------------------------------------------------------------------
 
-func (m Model) viewProfile() string {
+func (m Model) bodyProfile() (string, string) {
 	info := m.individu
 
 	labelStyle := lipgloss.NewStyle().Foreground(colorSubtle).Width(20)
@@ -951,19 +991,19 @@ func (m Model) viewProfile() string {
 		body.WriteString("      " + Faint.Render(dia.NiveauLibelleLongLt) + "\n")
 	}
 
-	return m.contentView("Profil & informations", body.String())
+	return "Profil & informations", body.String()
 }
 
 // ---------------------------------------------------------------------------
 // View — Groupes
 // ---------------------------------------------------------------------------
 
-func (m Model) viewGroups() string {
+func (m Model) bodyGroups() (string, string) {
 	var body strings.Builder
 
 	if len(m.groups) == 0 {
 		body.WriteString(Subtle.Render("Aucune information de groupe disponible."))
-		return m.contentView("Section & Groupe", body.String())
+		return "Section & Groupe", body.String()
 	}
 
 	labelStyle := lipgloss.NewStyle().Foreground(colorSubtle).Width(16)
@@ -976,7 +1016,7 @@ func (m Model) viewGroups() string {
 		body.WriteString(labelStyle.Render("Groupe TD/TP") + " : " + valStyle.Render(g.LibelleGroupe) + "\n\n")
 	}
 
-	return m.contentView("Section & Groupe", body.String())
+	return "Section & Groupe", body.String()
 }
 
 // ---------------------------------------------------------------------------
@@ -1021,14 +1061,11 @@ func (m Model) contentView(title, body string) string {
 
 	// Apply scroll
 	lines := strings.Split(body, "\n")
-	visibleH := m.height - 10
-	if visibleH < 5 {
-		visibleH = 5
-	}
+	visibleH := m.visibleHeight()
 
 	start := m.scrollOffset
-	if start >= len(lines) {
-		start = len(lines) - 1
+	if maxStart := len(lines) - visibleH; start > maxStart {
+		start = maxStart // the window may have grown since the last scroll
 	}
 	if start < 0 {
 		start = 0
@@ -1063,9 +1100,77 @@ func (m Model) contentView(title, body string) string {
 	return lipgloss.JoinVertical(lipgloss.Left, panel, help)
 }
 
+// content returns the title and body of the current data screen.
+func (m Model) content() (string, string) {
+	switch m.state {
+	case stateNotes:
+		return m.bodyNotes()
+	case stateCC:
+		return m.bodyCC()
+	case stateBilans, stateBilanAnnuel:
+		return m.bodyBilans()
+	case stateProfile:
+		return m.bodyProfile()
+	case stateGroups:
+		return m.bodyGroups()
+	}
+	return "", ""
+}
+
+func (m Model) isContentState() bool {
+	switch m.state {
+	case stateNotes, stateCC, stateBilans, stateBilanAnnuel, stateProfile, stateGroups:
+		return true
+	}
+	return false
+}
+
+// visibleHeight is the number of body lines that fit on screen: the panel's
+// border, padding, title and divider plus the help bar take 10 lines.
+func (m Model) visibleHeight() int {
+	if h := m.height - 10; h > 5 {
+		return h
+	}
+	return 5
+}
+
+// maxScroll is the largest useful scroll offset for the current screen.
+func (m Model) maxScroll() int {
+	_, body := m.content()
+	if n := strings.Count(body, "\n") + 1 - m.visibleHeight(); n > 0 {
+		return n
+	}
+	return 0
+}
+
+// scrollBy moves the scroll offset, kept between 0 and maxScroll.
+func (m *Model) scrollBy(delta int) {
+	m.scrollOffset += delta
+	if mx := m.maxScroll(); m.scrollOffset > mx {
+		m.scrollOffset = mx
+	}
+	if m.scrollOffset < 0 {
+		m.scrollOffset = 0
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Utility
 // ---------------------------------------------------------------------------
+
+// tokenExpired reports whether the JWT's exp claim is in the past. A token
+// whose expiry cannot be read is left to the server to judge.
+func tokenExpired(token string) bool {
+	claims, err := api.ParseJWTClaims(token)
+	if err != nil {
+		return false
+	}
+	var exp float64
+	if json.Unmarshal(claims["exp"], &exp) != nil || exp == 0 {
+		return false
+	}
+	return time.Now().After(time.Unix(int64(exp), 0))
+}
 
 func truncate(s string, n int) string {
 	runes := []rune(s)

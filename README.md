@@ -51,6 +51,8 @@ Without installing: `make run`
 | `↑` `↓` / `j` `k`   | Navigate, scroll    |
 | `Enter`             | Select              |
 | `PgUp` / `PgDn`     | Scroll one page     |
+| `g` / `G`, `Home` / `End` | Top / bottom  |
+| Mouse wheel         | Scroll              |
 | `b` / `Esc`         | Back to menu        |
 | `q` / `Ctrl+C`      | Quit                |
 
