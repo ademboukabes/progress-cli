@@ -34,6 +34,7 @@ const (
 	stateBilanAnnuel
 	stateProfile
 	stateGroups
+	stateSetram
 	stateError
 )
 
@@ -75,6 +76,11 @@ type msgGroupsDone struct {
 	err    error
 }
 
+type msgSetramDone struct {
+	card models.SetramCard
+	err  error
+}
+
 // ---------------------------------------------------------------------------
 // Model
 // ---------------------------------------------------------------------------
@@ -105,6 +111,7 @@ type Model struct {
 	bilansSem   []models.PeriodeBilan
 	bilanAnnuel models.BilanAnnuelEntry
 	groups      []models.Group
+	setram      models.SetramCard
 
 	// menu cursor
 	menuCursor int
@@ -131,6 +138,7 @@ var menuItems = []string{
 	"Bilan annuel & decision du jury",
 	"Profil & informations",
 	"Section & groupe",
+	"Carte SETRAM (tramway)",
 	"Changer d'annee universitaire",
 	"Se deconnecter",
 }
@@ -299,6 +307,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.scrollOffset = 0
 		return m, nil
 
+	case msgSetramDone:
+		if msg.err != nil {
+			return m.fail(msg.err)
+		}
+		m.setram = msg.card
+		m.state = stateSetram
+		m.scrollOffset = 0
+		return m, nil
+
 	case tea.KeyMsg:
 		return m.handleKey(msg)
 
@@ -370,7 +387,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 
 	// ---- Content views ----
-	case stateNotes, stateCC, stateBilans, stateBilanAnnuel, stateProfile, stateGroups:
+	case stateNotes, stateCC, stateBilans, stateBilanAnnuel, stateProfile, stateGroups, stateSetram:
 		switch msg.String() {
 		case "ctrl+c", "q":
 			return m, tea.Quit
@@ -454,9 +471,16 @@ func (m Model) menuSelect() (Model, tea.Cmd) {
 			groups, err := m.client.GetGroups(dia.ID)
 			return msgGroupsDone{groups: groups, err: err}
 		})
-	case 6: // Change year
+	case 6: // SETRAM card
+		m.state = stateLoading
+		m.loading = "Chargement de la carte SETRAM..."
+		return m, tea.Batch(m.spin.Tick, func() tea.Msg {
+			card, err := m.client.GetSetramCard(m.uuid, dia.ID)
+			return msgSetramDone{card: card, err: err}
+		})
+	case 7: // Change year
 		m.selDia = (m.selDia + 1) % len(m.dias)
-	case 7: // Logout
+	case 8: // Logout
 		_ = config.Clear()
 		return m, tea.Quit
 	}
@@ -584,7 +608,7 @@ func (m Model) View() string {
 		return m.viewLoading()
 	case stateMenu:
 		return m.viewMenu()
-	case stateNotes, stateCC, stateBilans, stateBilanAnnuel, stateProfile, stateGroups:
+	case stateNotes, stateCC, stateBilans, stateBilanAnnuel, stateProfile, stateGroups, stateSetram:
 		title, body := m.content()
 		return m.contentView(title, body)
 	case stateError:
@@ -1113,13 +1137,15 @@ func (m Model) content() (string, string) {
 		return m.bodyProfile()
 	case stateGroups:
 		return m.bodyGroups()
+	case stateSetram:
+		return m.bodySetram()
 	}
 	return "", ""
 }
 
 func (m Model) isContentState() bool {
 	switch m.state {
-	case stateNotes, stateCC, stateBilans, stateBilanAnnuel, stateProfile, stateGroups:
+	case stateNotes, stateCC, stateBilans, stateBilanAnnuel, stateProfile, stateGroups, stateSetram:
 		return true
 	}
 	return false

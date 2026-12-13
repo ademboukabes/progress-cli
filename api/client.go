@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -22,12 +23,20 @@ var ErrUnauthorized = errors.New("session expirée, veuillez vous reconnecter")
 type Client struct {
 	http  *http.Client
 	token string
+	base  string
 }
 
 // NewClient creates a new API client with sensible timeouts.
 func NewClient() *Client {
+	// The PROGRES server randomly rejects handshakes that offer Go's default
+	// post-quantum key exchange (ML-KEM), so only offer the classic curves.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = &tls.Config{
+		CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384},
+	}
 	return &Client{
-		http: &http.Client{Timeout: 20 * time.Second},
+		http: &http.Client{Timeout: 20 * time.Second, Transport: transport},
+		base: baseURL,
 	}
 }
 
@@ -47,7 +56,7 @@ func (c *Client) Login(username, password string) (string, error) {
 		"password": password,
 	})
 	resp, err := c.http.Post(
-		baseURL+"/api/authentication/v1/",
+		c.base+"/api/authentication/v1/",
 		"application/json",
 		bytes.NewReader(body),
 	)
@@ -120,7 +129,7 @@ func indexByte(s string, b byte) int {
 // ---------------------------------------------------------------------------
 
 func (c *Client) get(path string) ([]byte, error) {
-	req, err := http.NewRequest("GET", baseURL+path, nil)
+	req, err := http.NewRequest("GET", c.base+path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -248,4 +257,21 @@ func (c *Client) GetGroups(cardID int) ([]models.Group, error) {
 		return nil, err
 	}
 	return decode[[]models.Group](data)
+}
+
+// ---------------------------------------------------------------------------
+// Other services
+// ---------------------------------------------------------------------------
+
+// GetSetramCard fetches the student's SETRAM (tramway) card for a given DIA
+// card ID. A zero value means that no card was issued.
+func (c *Client) GetSetramCard(uuid string, cardID int) (models.SetramCard, error) {
+	data, err := c.get(fmt.Sprintf("/api/infos/getCardeTransportSetram/%s/%d", uuid, cardID))
+	if err != nil {
+		return models.SetramCard{}, err
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return models.SetramCard{}, nil
+	}
+	return decode[models.SetramCard](data)
 }

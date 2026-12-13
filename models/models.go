@@ -99,6 +99,14 @@ type Group struct {
 	CodePeriode    string `json:"periodeLibelleLongLt"`
 }
 
+// SetramCard is the tramway card from /api/infos/getCardeTransportSetram/{uuid}/{cardId}
+type SetramCard struct {
+	QRCode         string `json:"qrCodeCardSetram"`
+	DateExpiration string `json:"dateExpirationCardSetram"`
+	DateDemande    string `json:"dateDemandeTransport"`
+	Paye           bool   `json:"transportPayed"`
+}
+
 // Session holds the runtime state of the authenticated user.
 type Session struct {
 	Token    string

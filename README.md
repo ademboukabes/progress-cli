@@ -13,6 +13,7 @@ Check your **PROGRES (WebEtu)** grades right from the terminal, without opening 
 - **Semester transcripts**: teaching units (UE), subjects, coefficients, credits
 - **Annual summary**: average, credits and jury decision
 - **Continuous assessment**, **profile**, **section and group**
+- **SETRAM card**: your student tramway card and its QR code
 - Multiple academic years
 - Remembered session: no need to log in every time
 
