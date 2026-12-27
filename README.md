@@ -1,11 +1,19 @@
-# PROGRES CLI
+<p align="center">
+  <img src="docs/logo.svg" alt="progress-cli logo" width="96">
+</p>
+
+<h1 align="center">progress-cli</h1>
+
+<p align="center">
 
 [![CI](https://github.com/ademboukabes/progress-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/ademboukabes/progress-cli/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ademboukabes/progress-cli)](https://github.com/ademboukabes/progress-cli/releases/latest)
 [![Go](https://img.shields.io/github/go-mod/go-version/ademboukabes/progress-cli)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Check your **PROGRES (WebEtu)** grades right from the terminal, without opening the mobile app.
+</p>
+
+<p align="center">Check your <b>PROGRES (WebEtu)</b> grades right from the terminal, without opening the mobile app.</p>
 
 <p align="center">
   <img src="docs/menu.svg" alt="Main menu" width="420">
