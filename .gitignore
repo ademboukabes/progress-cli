@@ -4,3 +4,4 @@ progress
 .DS_Store
 .env
 session.json
+dist/

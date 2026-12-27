@@ -1,5 +1,10 @@
 # PROGRES CLI
 
+[![CI](https://github.com/ademboukabes/progress-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/ademboukabes/progress-cli/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ademboukabes/progress-cli)](https://github.com/ademboukabes/progress-cli/releases/latest)
+[![Go](https://img.shields.io/github/go-mod/go-version/ademboukabes/progress-cli)](go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Check your **PROGRES (WebEtu)** grades right from the terminal, without opening the mobile app.
 
 <p align="center">
@@ -9,13 +14,14 @@ Check your **PROGRES (WebEtu)** grades right from the terminal, without opening 
 
 ## Features
 
-- **Exam grades**: regular and make-up (rattrapage) sessions, with pass / fail status
+- **Exam grades**: regular and make-up (rattrapage) sessions
 - **Semester transcripts**: teaching units (UE), subjects, coefficients, credits
 - **Annual summary**: average, credits and jury decision
+- **SETRAM card**: your student tramway card and its QR code, or the status of your request while it is not issued yet
 - **Continuous assessment**, **profile**, **section and group**
-- **SETRAM card**: your student tramway card and its QR code
 - Multiple academic years
 - Remembered session: no need to log in every time
+- Works on macOS, Linux and Windows, as a single binary
 
 <p align="center">
   <img src="docs/releve.svg" alt="Transcript and annual summary" width="620">
@@ -25,7 +31,36 @@ Check your **PROGRES (WebEtu)** grades right from the terminal, without opening 
 
 ## Installation
 
+### Download a binary (no Go needed)
+
+Get the archive for your system from the [latest release](https://github.com/ademboukabes/progress-cli/releases/latest):
+
+| System | File |
+|---|---|
+| macOS (Apple Silicon) | `progress_<version>_darwin_arm64.tar.gz` |
+| macOS (Intel) | `progress_<version>_darwin_amd64.tar.gz` |
+| Linux (x86-64) | `progress_<version>_linux_amd64.tar.gz` |
+| Linux (ARM64) | `progress_<version>_linux_arm64.tar.gz` |
+| Windows | `progress_<version>_windows_amd64.zip` |
+
+Then extract it and run `progress` (`progress.exe` on Windows).
+
+On macOS, the binary is not signed: if macOS blocks it, run
+`xattr -d com.apple.quarantine progress` once.
+
+Each release also has a `checksums.txt` file to verify your download.
+
+### With Go
+
 Requires [Go](https://go.dev/dl/) 1.27 or newer.
+
+```bash
+go install github.com/ademboukabes/progress-cli@latest
+```
+
+This installs the binary as `progress-cli` in `$(go env GOPATH)/bin`.
+
+### From source
 
 ```bash
 git clone https://github.com/ademboukabes/progress-cli.git
@@ -33,7 +68,7 @@ cd progress-cli
 make install
 ```
 
-The `progress` binary is installed in `$(go env GOPATH)/bin`. Make sure that folder is in your `PATH`.
+This installs the binary as `progress` in `$(go env GOPATH)/bin`. Make sure that folder is in your `PATH`.
 
 ## Usage
 
@@ -43,7 +78,10 @@ progress
 
 Log in with your **student ID** (matricule) and your **PROGRES password**, then use the menu.
 
-Without installing: `make run`
+```bash
+progress --version   # print the version
+progress --help      # show help
+```
 
 ## Keyboard shortcuts
 
@@ -60,11 +98,28 @@ Without installing: `make run`
 ## Privacy
 
 - Your password is **never stored**.
-- Only the session token is saved, in `~/.config/progress-cli/session.json` (readable by you only).
+- Only the session token is saved, in `~/.config/progress-cli/session.json` (readable by you only). It expires after 24 hours.
 - **Se deconnecter** (log out) in the menu deletes that file.
 - The app only talks to the official PROGRES servers: `progres.mesrs.dz`, or `api-webetu.mesrs.dz` (used by the official app) when the first one does not answer.
 
 > The screenshots above use fictional data.
+
+## FAQ
+
+**The SETRAM card screen says no card is available.**
+The card only appears once the administration has generated its QR code. Until then, the screen shows the date of your transport request and whether it is paid. The official app shows nothing in that case either.
+
+**I get a connection error.**
+The PROGRES server sometimes drops connections. The app already retries automatically on both official servers; if it still fails, the server is probably down. Try again a little later.
+
+## Development
+
+```bash
+make test    # go vet + tests
+make build   # build ./progress
+```
+
+Releases are built by [GoReleaser](https://goreleaser.com) when a `v*` tag is pushed.
 
 ## Disclaimer
 
