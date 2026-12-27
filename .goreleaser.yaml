@@ -10,7 +10,7 @@ before:
 builds:
   - id: progress
     binary: progress
-    main: .
+    main: ./cmd/progress
     env:
       - CGO_ENABLED=0
     flags:

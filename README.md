@@ -5,18 +5,18 @@
 <h1 align="center">progress-cli</h1>
 
 <p align="center">
-
-[![CI](https://github.com/ademboukabes/progress-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/ademboukabes/progress-cli/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/ademboukabes/progress-cli)](https://github.com/ademboukabes/progress-cli/releases/latest)
-[![Go](https://img.shields.io/github/go-mod/go-version/ademboukabes/progress-cli)](go.mod)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
+  <a href="https://github.com/ademboukabes/progress-cli/actions/workflows/ci.yml"><img src="https://github.com/ademboukabes/progress-cli/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/ademboukabes/progress-cli/releases/latest"><img src="https://img.shields.io/github/v/release/ademboukabes/progress-cli" alt="Latest release"></a>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/ademboukabes/progress-cli" alt="Go version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
 </p>
 
 <p align="center">Check your <b>PROGRES (WebEtu)</b> grades right from the terminal, without opening the mobile app.</p>
 
 <p align="center">
   <img src="docs/demo.gif" alt="progress-cli demo: login, grades, transcript, SETRAM card and switching to French" width="760">
+  <br>
+  <sub>Demo with fictional data from a local fake server, not a real account.</sub>
 </p>
 
 ## Features
@@ -30,9 +30,6 @@
 - English or French interface
 - Remembered session: no need to log in every time
 - Works on macOS, Linux and Windows, as a single binary
-
-
-> The interface is in **English** by default and also available in **French**: run `progress --lang fr`, set `PROGRESS_LANG=fr`, press `Ctrl+L` on the login screen, or pick *Langue : Français* in the menu. Your choice is saved.
 
 ## Installation
 
@@ -60,10 +57,10 @@ Each release also has a `checksums.txt` file to verify your download.
 Requires [Go](https://go.dev/dl/) 1.27 or newer.
 
 ```bash
-go install github.com/ademboukabes/progress-cli@latest
+go install github.com/ademboukabes/progress-cli/cmd/progress@latest
 ```
 
-This installs the binary as `progress-cli` in `$(go env GOPATH)/bin`.
+This installs `progress` in `$(go env GOPATH)/bin`. Make sure that folder is in your `PATH`.
 
 ### From source
 
@@ -89,6 +86,15 @@ progress --version   # print the version
 progress --help      # show help
 ```
 
+### Language
+
+The interface is in **English** by default and also available in **French**. To switch:
+
+- pick *Langue : Français* in the menu, or press `Ctrl+L` on the login screen;
+- or start with `progress --lang fr`, or set `PROGRESS_LANG=fr`.
+
+Your choice is saved for next time. Subject names, semesters and jury decisions come from PROGRES itself, so they stay in French.
+
 ## Keyboard shortcuts
 
 | Key                 | Action              |
@@ -100,15 +106,15 @@ progress --help      # show help
 | Mouse wheel         | Scroll              |
 | `b` / `Esc`         | Back to menu        |
 | `q` / `Ctrl+C`      | Quit                |
+| `Tab`               | Next field (login)  |
+| `Ctrl+L`            | Switch language (login) |
 
 ## Privacy
 
 - Your password is **never stored**.
 - Only the session token is saved, in `~/.config/progress-cli/session.json` (readable by you only). It expires after 24 hours.
-- **Log out** in the menu deletes that file.
+- **Log out** in the menu deletes that file. Your language choice is kept separately in `settings.json`, in the same folder.
 - The app only talks to the official PROGRES servers: `progres.mesrs.dz`, or `api-webetu.mesrs.dz` (used by the official app) when the first one does not answer.
-
-> The demo above uses fictional data from a local fake server (`demo/server`), not a real account.
 
 ## FAQ
 
@@ -122,9 +128,12 @@ The PROGRES server sometimes drops connections. The app already retries automati
 
 ```bash
 make test    # go vet + tests
-vhs demo/demo.tape   # re-record docs/demo.gif (see the file header)
 make build   # build ./progress
 ```
+
+The demo GIF is recorded with [VHS](https://github.com/charmbracelet/vhs) against a fake server: see the header of `demo/demo.tape` for the steps.
+
+To add a language, copy `i18n/fr.go`: each English message maps to its translation, and missing ones fall back to English.
 
 Releases are built by [GoReleaser](https://goreleaser.com) when a `v*` tag is pushed.
 
@@ -135,11 +144,13 @@ This is an **unofficial** project. It is not affiliated with, endorsed by, or su
 ## Project structure
 
 ```
-api/      HTTP client for the PROGRES API
-config/   session persistence
-models/   data types
-ui/       terminal interface (Bubble Tea)
-main.go   entry point
+api/           HTTP client for the PROGRES API
+cmd/progress/  the progress command
+config/        session and settings files
+demo/          fake server and script for the README demo
+i18n/          English and French messages
+models/        data types
+ui/            terminal interface (Bubble Tea)
 ```
 
 ## License

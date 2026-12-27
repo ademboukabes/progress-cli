@@ -1,6 +1,6 @@
 # Records docs/demo.gif with fictional data. From the repository root:
 #
-#   go build -tags demo -o progress-demo .
+#   go build -tags demo -o progress-demo ./cmd/progress
 #   go run ./demo/server &
 #   rm -rf /tmp/progress-demo-home && vhs demo/demo.tape
 
