@@ -15,6 +15,7 @@ import (
 
 	"github.com/ademboukabes/progress-cli/api"
 	"github.com/ademboukabes/progress-cli/config"
+	"github.com/ademboukabes/progress-cli/i18n"
 	"github.com/ademboukabes/progress-cli/models"
 )
 
@@ -131,16 +132,53 @@ type Model struct {
 	scrollOffset int
 }
 
-var menuItems = []string{
-	"Notes d'examens",
-	"Controle continu",
-	"Releve de notes semestriel",
-	"Bilan annuel & decision du jury",
-	"Profil & informations",
-	"Section & groupe",
-	"Carte SETRAM (tramway)",
-	"Changer d'annee universitaire",
-	"Se deconnecter",
+// Menu entries, in display order.
+const (
+	menuNotes = iota
+	menuCC
+	menuTranscript
+	menuAnnual
+	menuProfile
+	menuGroups
+	menuSetram
+	menuYear
+	menuLang
+	menuLogout
+	menuCount
+)
+
+// menuItems returns the menu labels in the current language. The language
+// entry is written in the other language, so it can be found by someone who
+// does not read the current one.
+func menuItems() []string {
+	lang := "Langue : Français"
+	if i18n.Current() == i18n.FR {
+		lang = "Language: English"
+	}
+	return []string{
+		i18n.T("Exam grades"),
+		i18n.T("Continuous assessment"),
+		i18n.T("Semester transcript"),
+		i18n.T("Annual summary & jury decision"),
+		i18n.T("Profile"),
+		i18n.T("Section & group"),
+		i18n.T("SETRAM card (tram)"),
+		i18n.T("Switch academic year"),
+		lang,
+		i18n.T("Log out"),
+	}
+}
+
+// toggleLang switches between English and French and saves the choice.
+func toggleLang() {
+	next := i18n.FR
+	if i18n.Current() == i18n.FR {
+		next = i18n.EN
+	}
+	i18n.Set(next)
+	s := config.LoadSettings()
+	s.Lang = string(next)
+	_ = config.SaveSettings(s)
 }
 
 // ---------------------------------------------------------------------------
@@ -154,7 +192,7 @@ func NewModel(client *api.Client) Model {
 
 	// username input
 	u := textinput.New()
-	u.Placeholder = "Matricule / Identifiant"
+	u.Placeholder = i18n.T("Student ID")
 	u.CharLimit = 64
 	u.Width = 36
 	u.PromptStyle = lipgloss.NewStyle().Foreground(colorAccent)
@@ -162,7 +200,7 @@ func NewModel(client *api.Client) Model {
 
 	// password input
 	p := textinput.New()
-	p.Placeholder = "Mot de passe"
+	p.Placeholder = i18n.T("Password")
 	p.EchoMode = textinput.EchoPassword
 	p.EchoCharacter = '•'
 	p.CharLimit = 64
@@ -189,7 +227,7 @@ func NewModel(client *api.Client) Model {
 	if err == nil && creds.Token != "" && tokenExpired(creds.Token) {
 		// Do not even try: the server would answer 401.
 		_ = config.Clear()
-		m.errMsg = "Session expiree, veuillez vous reconnecter"
+		m.errMsg = api.ErrUnauthorized.Error()
 		if creds.Username != "" {
 			m.focusIdx = 1
 			m.inputs[0].Blur()
@@ -206,7 +244,7 @@ func NewModel(client *api.Client) Model {
 			}
 		}
 		m.client.SetToken(creds.Token)
-		m.loading = "Restauration de la session..."
+		m.loading = i18n.T("Restoring your session...")
 		m.state = stateLoading
 	}
 
@@ -246,7 +284,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.token = msg.token
 		m.uuid = msg.uuid
 		m.client.SetToken(msg.token)
-		m.loading = "Chargement du profil..."
+		m.loading = i18n.T("Loading your profile...")
 		m.state = stateLoading
 		return m, tea.Batch(m.spin.Tick, m.loadSession())
 
@@ -255,7 +293,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.fail(msg.err)
 		}
 		if len(msg.dias) == 0 {
-			return m.fail(fmt.Errorf("aucune inscription universitaire trouvee pour ce compte"))
+			return m.fail(errors.New(i18n.T("no university enrollment found for this account")))
 		}
 		m.dias = msg.dias
 		m.individu = msg.info
@@ -354,6 +392,11 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "ctrl+c", "esc":
 			return m, tea.Quit
+		case "ctrl+l":
+			toggleLang()
+			m.inputs[0].Placeholder = i18n.T("Student ID")
+			m.inputs[1].Placeholder = i18n.T("Password")
+			return m, nil
 		case "tab", "down":
 			m.focusIdx = (m.focusIdx + 1) % len(m.inputs)
 			return m.syncFocus()
@@ -379,7 +422,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				m.menuCursor--
 			}
 		case "down", "j":
-			if m.menuCursor < len(menuItems)-1 {
+			if m.menuCursor < menuCount-1 {
 				m.menuCursor++
 			}
 		case "enter", " ":
@@ -428,23 +471,23 @@ func (m Model) menuSelect() (Model, tea.Cmd) {
 	}
 	dia := m.dias[m.selDia]
 	switch m.menuCursor {
-	case 0: // Notes examen
+	case menuNotes:
 		m.state = stateLoading
-		m.loading = "Chargement des notes d'examens..."
+		m.loading = i18n.T("Loading exam grades...")
 		return m, tea.Batch(m.spin.Tick, func() tea.Msg {
 			notes, err := m.client.GetNotesExamen(dia.ID)
 			return msgNotesDone{notes: notes, err: err}
 		})
-	case 1: // CC
+	case menuCC:
 		m.state = stateLoading
-		m.loading = "Chargement du controle continu..."
+		m.loading = i18n.T("Loading continuous assessment...")
 		return m, tea.Batch(m.spin.Tick, func() tea.Msg {
 			notes, err := m.client.GetNotesCC(dia.ID)
 			return msgCCDone{notes: notes, err: err}
 		})
-	case 2: // Bilans semestriels
+	case menuTranscript:
 		m.state = stateLoading
-		m.loading = "Chargement du releve de notes..."
+		m.loading = i18n.T("Loading transcript...")
 		return m, tea.Batch(m.spin.Tick, func() tea.Msg {
 			bilans, err := m.client.GetPeriodeBilans(m.uuid, dia.ID)
 			var annuel models.BilanAnnuelEntry
@@ -453,34 +496,36 @@ func (m Model) menuSelect() (Model, tea.Cmd) {
 			}
 			return msgBilansDone{bilans: bilans, bilan: annuel, err: err}
 		})
-	case 3: // Bilan annuel
+	case menuAnnual:
 		m.state = stateLoading
-		m.loading = "Chargement du bilan annuel..."
+		m.loading = i18n.T("Loading annual summary...")
 		return m, tea.Batch(m.spin.Tick, func() tea.Msg {
 			bilans, _ := m.client.GetPeriodeBilans(m.uuid, dia.ID)
 			annuel, err := m.client.GetBilanAnnuel(m.uuid, dia.ID)
 			return msgBilansDone{bilans: bilans, bilan: annuel, toEnd: true, err: err}
 		})
-	case 4: // Profile
+	case menuProfile:
 		m.state = stateProfile
 		return m, nil
-	case 5: // Groups
+	case menuGroups:
 		m.state = stateLoading
-		m.loading = "Chargement des groupes..."
+		m.loading = i18n.T("Loading groups...")
 		return m, tea.Batch(m.spin.Tick, func() tea.Msg {
 			groups, err := m.client.GetGroups(dia.ID)
 			return msgGroupsDone{groups: groups, err: err}
 		})
-	case 6: // SETRAM card
+	case menuSetram:
 		m.state = stateLoading
-		m.loading = "Chargement de la carte SETRAM..."
+		m.loading = i18n.T("Loading SETRAM card...")
 		return m, tea.Batch(m.spin.Tick, func() tea.Msg {
 			card, err := m.client.GetSetramCard(m.uuid, dia.ID)
 			return msgSetramDone{card: card, err: err}
 		})
-	case 7: // Change year
+	case menuYear:
 		m.selDia = (m.selDia + 1) % len(m.dias)
-	case 8: // Logout
+	case menuLang:
+		toggleLang()
+	case menuLogout:
 		_ = config.Clear()
 		return m, tea.Quit
 	}
@@ -522,13 +567,13 @@ func (m Model) loadSession() tea.Cmd {
 	uuid := m.uuid
 	return func() tea.Msg {
 		if uuid == "" {
-			return msgDiasDone{err: fmt.Errorf("UUID introuvable dans le token. Veuillez vous reconnecter.")}
+			return msgDiasDone{err: errors.New(i18n.T("UUID not found in the token, please log in again"))}
 		}
 		// GetIndividu is non-fatal — some accounts may not expose it
 		info, _ := m.client.GetIndividu(uuid)
 		dias, err := m.client.GetDias(uuid)
 		if err != nil {
-			return msgDiasDone{err: fmt.Errorf("chargement des inscriptions: %w", err)}
+			return msgDiasDone{err: fmt.Errorf(i18n.T("loading enrollments: %w"), err)}
 		}
 		return msgDiasDone{dias: dias, info: info, err: nil}
 	}
@@ -539,7 +584,7 @@ func (m Model) doLogin() (Model, tea.Cmd) {
 	password := m.inputs[1].Value()
 
 	if username == "" || password == "" {
-		m.errMsg = "Veuillez remplir tous les champs"
+		m.errMsg = i18n.T("Please fill in all fields")
 		// Put the cursor on the first empty field so typing lands there.
 		m.focusIdx = 1
 		if username == "" {
@@ -549,7 +594,7 @@ func (m Model) doLogin() (Model, tea.Cmd) {
 	}
 
 	m.state = stateLoading
-	m.loading = "Authentification en cours..."
+	m.loading = i18n.T("Logging in...")
 	m.errMsg = ""
 
 	client := m.client
@@ -631,7 +676,7 @@ func (m Model) viewLogin() string {
 
 	tagline := lipgloss.NewStyle().
 		Foreground(colorMuted).
-		Render("Acces unifie a vos donnees universitaires PROGRES")
+		Render(i18n.T("Your PROGRES student portal, in the terminal"))
 
 	fieldLabel := lipgloss.NewStyle().
 		Foreground(colorSubtle).
@@ -655,9 +700,9 @@ func (m Model) viewLogin() string {
 	}
 
 	form := strings.Builder{}
-	form.WriteString(fieldLabel.Render("Identifiant") + "\n")
+	form.WriteString(fieldLabel.Render(i18n.T("Student ID")) + "\n")
 	form.WriteString(uStyle.Render(m.inputs[0].View()) + "\n\n")
-	form.WriteString(fieldLabel.Render("Mot de passe") + "\n")
+	form.WriteString(fieldLabel.Render(i18n.T("Password")) + "\n")
 	form.WriteString(pStyle.Render(m.inputs[1].View()) + "\n")
 
 	if m.errMsg != "" {
@@ -670,7 +715,7 @@ func (m Model) viewLogin() string {
 		Bold(true).
 		Padding(0, 4).
 		MarginTop(1)
-	form.WriteString("\n\n" + submitStyle.Render("  Se connecter  "))
+	form.WriteString("\n\n" + submitStyle.Render("  "+i18n.T("Log in")+"  "))
 
 	card := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
@@ -685,9 +730,10 @@ func (m Model) viewLogin() string {
 		)
 
 	help := HelpBar(
-		Key("Tab", "naviguer"),
-		Key("Enter", "valider"),
-		Key("Ctrl+C", "quitter"),
+		Key("Tab", i18n.T("next field")),
+		Key("Enter", i18n.T("submit")),
+		Key("Ctrl+L", langSwitchHint()),
+		Key("Ctrl+C", i18n.T("quit")),
 	)
 
 	full := lipgloss.JoinVertical(lipgloss.Left, card, help)
@@ -723,7 +769,7 @@ func (m Model) viewMenu() string {
 	dia := m.dias[m.selDia]
 	fullName := m.individu.PrenomLatin + " " + m.individu.NomLatin
 	if fullName == " " {
-		fullName = "Etudiant"
+		fullName = i18n.T("Student")
 	}
 
 	header := lipgloss.JoinVertical(lipgloss.Left,
@@ -734,7 +780,7 @@ func (m Model) viewMenu() string {
 
 	// Menu items
 	var menuLines strings.Builder
-	for i, item := range menuItems {
+	for i, item := range menuItems() {
 		cursor := "  "
 		style := lipgloss.NewStyle().Foreground(colorFg).PaddingLeft(1)
 		if i == m.menuCursor {
@@ -753,7 +799,7 @@ func (m Model) viewMenu() string {
 
 	// DIA selector
 	diaInfo := lipgloss.NewStyle().Foreground(colorMuted).Render(
-		fmt.Sprintf("Annee %d/%d : %s — %s",
+		i18n.Tf("Year %d/%d: %s — %s",
 			m.selDia+1, len(m.dias),
 			dia.CodeNiveau,
 			truncate(dia.OfLlSpecialite, 30)),
@@ -773,9 +819,9 @@ func (m Model) viewMenu() string {
 		)
 
 	help := HelpBar(
-		Key("j/k", "naviguer"),
-		Key("Enter", "selectionner"),
-		Key("q", "quitter"),
+		Key("j/k", i18n.T("navigate")),
+		Key("Enter", i18n.T("select")),
+		Key("q", i18n.T("quit")),
 	)
 
 	full := lipgloss.JoinVertical(lipgloss.Left, card, help)
@@ -787,17 +833,17 @@ func (m Model) viewMenu() string {
 // ---------------------------------------------------------------------------
 
 func (m Model) bodyNotes() (string, string) {
-	title := "Notes d'examens"
+	title := i18n.T("Exam grades")
 	if len(m.dias) > 0 {
 		title += "  —  " + m.dias[m.selDia].AnneeAcademiqueCode
 	}
 
 	cols := []Column{
-		{Header: "Matiere", Width: 32},
-		{Header: "Coeff", Width: 6, Right: true},
-		{Header: "Session", Width: 10},
-		{Header: "Note", Width: 7, Right: true},
-		{Header: "Statut", Width: 18},
+		{Header: i18n.T("Subject"), Width: 32},
+		{Header: i18n.T("Coef"), Width: 6, Right: true},
+		{Header: i18n.T("Session"), Width: 10},
+		{Header: i18n.T("Grade"), Width: 7, Right: true},
+		{Header: i18n.T("Status"), Width: 20},
 	}
 
 	// Group by session
@@ -806,13 +852,13 @@ func (m Model) bodyNotes() (string, string) {
 	for _, n := range m.notesExamen {
 		sess := "S1"
 		if n.IsRattrapage() {
-			sess = "Rattrapage"
+			sess = i18n.T("Make-up")
 		}
 		note := Subtle.Render("—")
 		var status string
 		switch {
 		case n.Note == nil:
-			status = Warning.Render("Absent / non saisi")
+			status = Warning.Render(i18n.T("Absent / not entered"))
 		case *n.Note >= 10:
 			note = GradeStyle(*n.Note)
 			status = Success.Render(">= 10")
@@ -837,15 +883,15 @@ func (m Model) bodyNotes() (string, string) {
 
 	var body strings.Builder
 	if len(session1) > 0 {
-		body.WriteString(Accent.Render("Session 1") + "\n\n")
+		body.WriteString(Accent.Render(i18n.T("Session 1")) + "\n\n")
 		body.WriteString(Table(cols, session1))
 	}
 	if len(session2) > 0 {
-		body.WriteString("\n" + Accent.Render("Rattrapage") + "\n\n")
+		body.WriteString("\n" + Accent.Render(i18n.T("Make-up")) + "\n\n")
 		body.WriteString(Table(cols, session2))
 	}
 	if len(m.notesExamen) == 0 {
-		body.WriteString(Subtle.Render("Aucune note disponible pour cette periode."))
+		body.WriteString(Subtle.Render(i18n.T("No grades available for this period.")))
 	}
 
 	return title, body.String()
@@ -856,12 +902,12 @@ func (m Model) bodyNotes() (string, string) {
 // ---------------------------------------------------------------------------
 
 func (m Model) bodyCC() (string, string) {
-	title := "Controle continu"
+	title := i18n.T("Continuous assessment")
 
 	cols := []Column{
-		{Header: "Matiere", Width: 36},
-		{Header: "Coeff", Width: 6, Right: true},
-		{Header: "Note CC", Width: 8, Right: true},
+		{Header: i18n.T("Subject"), Width: 36},
+		{Header: i18n.T("Coef"), Width: 6, Right: true},
+		{Header: i18n.T("CC grade"), Width: 8, Right: true},
 	}
 
 	rows := make([]Row, 0, len(m.notesCC))
@@ -877,7 +923,7 @@ func (m Model) bodyCC() (string, string) {
 	if len(rows) > 0 {
 		body.WriteString(Table(cols, rows))
 	} else {
-		body.WriteString(Subtle.Render("Aucune note de controle continu disponible."))
+		body.WriteString(Subtle.Render(i18n.T("No continuous assessment grades available.")))
 	}
 
 	return title, body.String()
@@ -888,7 +934,7 @@ func (m Model) bodyCC() (string, string) {
 // ---------------------------------------------------------------------------
 
 func (m Model) bodyBilans() (string, string) {
-	title := "Releve de notes & Bilan annuel"
+	title := i18n.T("Transcript & annual summary")
 
 	var body strings.Builder
 
@@ -901,7 +947,7 @@ func (m Model) bodyBilans() (string, string) {
 
 		avg := GradeStyle(periode.Moyenne)
 		credits := lipgloss.NewStyle().Foreground(colorSubtle).Render(
-			fmt.Sprintf("Credits acquis : %.0f", periode.CreditAcquis),
+			i18n.Tf("Credits earned: %.0f", periode.CreditAcquis),
 		)
 
 		body.WriteString(semTitle + "   " + avg + "   " + credits + "\n")
@@ -918,10 +964,10 @@ func (m Model) bodyBilans() (string, string) {
 			body.WriteString("  " + ueLabel + "  " + ueNature + "   " + ueAvg + "\n")
 
 			cols := []Column{
-				{Header: "Matiere", Width: 34},
-				{Header: "Coeff", Width: 5, Right: true},
-				{Header: "Credits", Width: 7, Right: true},
-				{Header: "Moyenne", Width: 8, Right: true},
+				{Header: i18n.T("Subject"), Width: 34},
+				{Header: i18n.T("Coef"), Width: 5, Right: true},
+				{Header: i18n.T("Credits"), Width: 7, Right: true},
+				{Header: i18n.T("Average"), Width: 8, Right: true},
 			}
 			rows := make([]Row, 0, len(ue.Matieres))
 			for _, mat := range ue.Matieres {
@@ -939,23 +985,23 @@ func (m Model) bodyBilans() (string, string) {
 	}
 
 	if len(m.bilansSem) == 0 && m.bilanAnnuel.Moyenne == 0 && m.bilanAnnuel.TypeDecisionLibelleFr == "" {
-		body.WriteString(Subtle.Render("Aucun releve disponible pour cette annee."))
+		body.WriteString(Subtle.Render(i18n.T("No transcript available for this year.")))
 	}
 
 	// Annual bilan
 	if m.bilanAnnuel.Moyenne > 0 || m.bilanAnnuel.TypeDecisionLibelleFr != "" {
 		body.WriteString(Divider(70) + "\n")
-		body.WriteString(Accent.Render("Bilan annuel") + "\n\n")
+		body.WriteString(Accent.Render(i18n.T("Annual summary")) + "\n\n")
 
 		labelStyle := lipgloss.NewStyle().Foreground(colorSubtle).Width(22)
 		valStyle := lipgloss.NewStyle().Foreground(colorFg).Bold(true)
 
-		body.WriteString(labelStyle.Render("Moyenne generale") +
+		body.WriteString(labelStyle.Render(i18n.T("Overall average")) +
 			" : " + GradeStyle(m.bilanAnnuel.Moyenne) + "\n")
-		body.WriteString(labelStyle.Render("Credits acquis") +
+		body.WriteString(labelStyle.Render(i18n.T("Credits earned")) +
 			" : " + valStyle.Render(fmt.Sprintf("%.0f", m.bilanAnnuel.CreditAcquis)) + "\n")
 		if m.bilanAnnuel.TypeDecisionLibelleFr != "" {
-			body.WriteString(labelStyle.Render("Decision du jury") +
+			body.WriteString(labelStyle.Render(i18n.T("Jury decision")) +
 				" : " + DecisionStyle(m.bilanAnnuel.TypeDecisionLibelleFr) + "\n")
 		}
 	}
@@ -981,17 +1027,17 @@ func (m Model) bodyProfile() (string, string) {
 	}
 
 	var body strings.Builder
-	body.WriteString(Accent.Render("Identite civile") + "\n")
+	body.WriteString(Accent.Render(i18n.T("Civil identity")) + "\n")
 	body.WriteString(Divider(50) + "\n\n")
-	body.WriteString(field("Nom", info.NomLatin) + "\n")
-	body.WriteString(field("Prenom", info.PrenomLatin) + "\n")
-	body.WriteString(field("Nom (arabe)", info.NomArabe) + "\n")
-	body.WriteString(field("Prenom (arabe)", info.PrenomArabe) + "\n")
-	body.WriteString(field("Date de naissance", info.DateNaissance) + "\n")
-	body.WriteString(field("Lieu de naissance", info.LieuNaissance) + "\n")
-	body.WriteString(field("NSS", info.NSS) + "\n\n")
+	body.WriteString(field(i18n.T("Last name"), info.NomLatin) + "\n")
+	body.WriteString(field(i18n.T("First name"), info.PrenomLatin) + "\n")
+	body.WriteString(field(i18n.T("Last name (Arabic)"), info.NomArabe) + "\n")
+	body.WriteString(field(i18n.T("First name (Arabic)"), info.PrenomArabe) + "\n")
+	body.WriteString(field(i18n.T("Date of birth"), info.DateNaissance) + "\n")
+	body.WriteString(field(i18n.T("Place of birth"), info.LieuNaissance) + "\n")
+	body.WriteString(field(i18n.T("Social security no."), info.NSS) + "\n\n")
 
-	body.WriteString(Accent.Render("Inscriptions universitaires") + "\n")
+	body.WriteString(Accent.Render(i18n.T("University enrollments")) + "\n")
 	body.WriteString(Divider(50) + "\n\n")
 
 	for i, dia := range m.dias {
@@ -1015,7 +1061,7 @@ func (m Model) bodyProfile() (string, string) {
 		body.WriteString("      " + Faint.Render(dia.NiveauLibelleLongLt) + "\n")
 	}
 
-	return "Profil & informations", body.String()
+	return i18n.T("Profile"), body.String()
 }
 
 // ---------------------------------------------------------------------------
@@ -1026,8 +1072,8 @@ func (m Model) bodyGroups() (string, string) {
 	var body strings.Builder
 
 	if len(m.groups) == 0 {
-		body.WriteString(Subtle.Render("Aucune information de groupe disponible."))
-		return "Section & Groupe", body.String()
+		body.WriteString(Subtle.Render(i18n.T("No group information available.")))
+		return i18n.T("Section & group"), body.String()
 	}
 
 	labelStyle := lipgloss.NewStyle().Foreground(colorSubtle).Width(16)
@@ -1036,11 +1082,11 @@ func (m Model) bodyGroups() (string, string) {
 	for _, g := range m.groups {
 		body.WriteString(Accent.Render(g.CodePeriode) + "\n")
 		body.WriteString(Divider(40) + "\n")
-		body.WriteString(labelStyle.Render("Section") + " : " + valStyle.Render(g.LibelleSection) + "\n")
-		body.WriteString(labelStyle.Render("Groupe TD/TP") + " : " + valStyle.Render(g.LibelleGroupe) + "\n\n")
+		body.WriteString(labelStyle.Render(i18n.T("Section")) + " : " + valStyle.Render(g.LibelleSection) + "\n")
+		body.WriteString(labelStyle.Render(i18n.T("Tutorial group")) + " : " + valStyle.Render(g.LibelleGroupe) + "\n\n")
 	}
 
-	return "Section & Groupe", body.String()
+	return i18n.T("Section & group"), body.String()
 }
 
 // ---------------------------------------------------------------------------
@@ -1049,12 +1095,12 @@ func (m Model) bodyGroups() (string, string) {
 
 func (m Model) viewError() string {
 	var lines []string
-	lines = append(lines, Danger.Render("Une erreur est survenue"))
+	lines = append(lines, Danger.Render(i18n.T("Something went wrong")))
 	lines = append(lines, "")
 	lines = append(lines, lipgloss.NewStyle().Foreground(colorFg).Render(m.errMsg))
 
 	lines = append(lines, "")
-	lines = append(lines, Subtle.Render("Appuyez sur Entree ou Echap pour revenir"))
+	lines = append(lines, Subtle.Render(i18n.T("Press Enter or Esc to go back")))
 
 	content := lipgloss.JoinVertical(lipgloss.Left, lines...)
 
@@ -1104,7 +1150,7 @@ func (m Model) contentView(title, body string) string {
 	scrollInfo := ""
 	if len(lines) > visibleH {
 		pct := int(float64(start) / float64(len(lines)-visibleH) * 100)
-		scrollInfo = Subtle.Render(fmt.Sprintf("  %d%%  j/k pour defiler", pct))
+		scrollInfo = Subtle.Render(i18n.Tf("  %d%%  j/k to scroll", pct))
 	}
 
 	panel := lipgloss.NewStyle().
@@ -1115,10 +1161,10 @@ func (m Model) contentView(title, body string) string {
 		Render(titleStyle.Render(title) + "\n" + Divider(panelW-8) + "\n\n" + visible)
 
 	help := HelpBar(
-		Key("j/k", "defiler"),
-		Key("PgUp/PgDn", "page"),
-		Key("b / Echap", "retour"),
-		Key("q", "quitter"),
+		Key("j/k", i18n.T("scroll")),
+		Key("PgUp/PgDn", i18n.T("page")),
+		Key(i18n.T("b / Esc"), i18n.T("back")),
+		Key("q", i18n.T("quit")),
 	) + scrollInfo
 
 	return lipgloss.JoinVertical(lipgloss.Left, panel, help)
@@ -1196,6 +1242,14 @@ func tokenExpired(token string) bool {
 		return false
 	}
 	return time.Now().After(time.Unix(int64(exp), 0))
+}
+
+// langSwitchHint names the language Ctrl+L switches to, in that language.
+func langSwitchHint() string {
+	if i18n.Current() == i18n.FR {
+		return "English"
+	}
+	return "Français"
 }
 
 func truncate(s string, n int) string {

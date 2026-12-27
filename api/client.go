@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/ademboukabes/progress-cli/i18n"
 	"github.com/ademboukabes/progress-cli/models"
 )
 
@@ -27,7 +28,13 @@ const maxAttempts = 3
 var retryDelay = 300 * time.Millisecond
 
 // ErrUnauthorized is returned when the stored token is no longer accepted.
-var ErrUnauthorized = errors.New("session expirée, veuillez vous reconnecter")
+// ErrUnauthorized means the server rejected the session token. Its message
+// follows the interface language at the time it is shown.
+var ErrUnauthorized error = unauthorizedError{}
+
+type unauthorizedError struct{}
+
+func (unauthorizedError) Error() string { return i18n.T("session expired, please log in again") }
 
 // Client wraps HTTP interactions with the PROGRES API.
 type Client struct {
@@ -75,25 +82,25 @@ func (c *Client) Login(username, password string) (string, error) {
 		return req, err
 	})
 	if err != nil {
-		return "", fmt.Errorf("connexion impossible: %w", err)
+		return "", fmt.Errorf(i18n.T("cannot connect: %w"), err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized {
-		return "", fmt.Errorf("identifiants incorrects")
+		return "", errors.New(i18n.T("wrong student ID or password"))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("erreur serveur (%d)", resp.StatusCode)
+		return "", fmt.Errorf(i18n.T("server error (%d)"), resp.StatusCode)
 	}
 
 	var result struct {
 		Token string `json:"token"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return "", fmt.Errorf("réponse invalide: %w", err)
+		return "", fmt.Errorf(i18n.T("invalid response: %w"), err)
 	}
 	if result.Token == "" {
-		return "", fmt.Errorf("token vide reçu")
+		return "", errors.New(i18n.T("empty token received"))
 	}
 	return result.Token, nil
 }
@@ -102,11 +109,11 @@ func (c *Client) Login(username, password string) (string, error) {
 func ParseJWTClaims(token string) (map[string]json.RawMessage, error) {
 	parts := splitN(token, ".", 3)
 	if len(parts) != 3 {
-		return nil, fmt.Errorf("token JWT malformé")
+		return nil, errors.New("malformed JWT")
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return nil, fmt.Errorf("décodage JWT impossible: %w", err)
+		return nil, fmt.Errorf("decoding JWT: %w", err)
 	}
 	var claims map[string]json.RawMessage
 	if err := json.Unmarshal(payload, &claims); err != nil {
@@ -178,7 +185,7 @@ func (c *Client) get(path string) ([]byte, error) {
 		return req, err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("requête échouée: %w", err)
+		return nil, fmt.Errorf(i18n.T("request failed: %w"), err)
 	}
 	defer resp.Body.Close()
 
@@ -186,15 +193,15 @@ func (c *Client) get(path string) ([]byte, error) {
 		return nil, ErrUnauthorized
 	}
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("ressource introuvable")
+		return nil, errors.New(i18n.T("resource not found"))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("erreur API (%d)", resp.StatusCode)
+		return nil, fmt.Errorf(i18n.T("API error (%d)"), resp.StatusCode)
 	}
 
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("lecture réponse: %w", err)
+		return nil, fmt.Errorf(i18n.T("reading response: %w"), err)
 	}
 	return data, nil
 }
@@ -202,7 +209,7 @@ func (c *Client) get(path string) ([]byte, error) {
 func decode[T any](data []byte) (T, error) {
 	var v T
 	if err := json.Unmarshal(data, &v); err != nil {
-		return v, fmt.Errorf("décodage JSON: %w", err)
+		return v, fmt.Errorf("decoding JSON: %w", err)
 	}
 	return v, nil
 }

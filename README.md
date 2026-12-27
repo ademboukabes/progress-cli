@@ -28,6 +28,7 @@
 - **SETRAM card**: your student tramway card and its QR code, or the status of your request while it is not issued yet
 - **Continuous assessment**, **profile**, **section and group**
 - Multiple academic years
+- English or French interface
 - Remembered session: no need to log in every time
 - Works on macOS, Linux and Windows, as a single binary
 
@@ -35,7 +36,7 @@
   <img src="docs/releve.svg" alt="Transcript and annual summary" width="620">
 </p>
 
-> The interface is in French, like PROGRES itself.
+> The interface is in **English** by default and also available in **French**: run `progress --lang fr`, set `PROGRESS_LANG=fr`, press `Ctrl+L` on the login screen, or pick *Langue : Français* in the menu. Your choice is saved.
 
 ## Installation
 
@@ -87,6 +88,7 @@ progress
 Log in with your **student ID** (matricule) and your **PROGRES password**, then use the menu.
 
 ```bash
+progress --lang fr   # French interface (saved for next time)
 progress --version   # print the version
 progress --help      # show help
 ```
@@ -107,7 +109,7 @@ progress --help      # show help
 
 - Your password is **never stored**.
 - Only the session token is saved, in `~/.config/progress-cli/session.json` (readable by you only). It expires after 24 hours.
-- **Se deconnecter** (log out) in the menu deletes that file.
+- **Log out** in the menu deletes that file.
 - The app only talks to the official PROGRES servers: `progres.mesrs.dz`, or `api-webetu.mesrs.dz` (used by the official app) when the first one does not answer.
 
 > The screenshots above use fictional data.

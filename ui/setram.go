@@ -5,11 +5,13 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	qrcode "github.com/skip2/go-qrcode"
+
+	"github.com/ademboukabes/progress-cli/i18n"
 )
 
 // bodySetram renders the student's tramway card.
 func (m Model) bodySetram() (string, string) {
-	title := "Carte SETRAM"
+	title := i18n.T("SETRAM card")
 	var nom, prenom string
 	if len(m.dias) > 0 {
 		dia := m.dias[m.selDia]
@@ -17,7 +19,7 @@ func (m Model) bodySetram() (string, string) {
 		nom, prenom = dia.IndividuNomLatin, dia.IndividuPrenomLatin
 	}
 
-	labelStyle := lipgloss.NewStyle().Foreground(colorSubtle).Width(10)
+	labelStyle := lipgloss.NewStyle().Foreground(colorSubtle).Width(11)
 	valStyle := lipgloss.NewStyle().Foreground(colorFg).Bold(true)
 	field := func(label, val string) string {
 		if val == "" {
@@ -28,41 +30,41 @@ func (m Model) bodySetram() (string, string) {
 
 	var body strings.Builder
 	if m.setram.QRCode == "" {
-		body.WriteString(Subtle.Render("Aucune carte SETRAM disponible pour cette annee."))
+		body.WriteString(Subtle.Render(i18n.T("No SETRAM card available for this year.")))
 		if m.setram.DateDemande != "" {
-			paye := "non"
+			paye := i18n.T("no")
 			if m.setram.Paye {
-				paye = "oui"
+				paye = i18n.T("yes")
 			}
 			demande, _, _ := strings.Cut(m.setram.DateDemande, "T")
-			body.WriteString("\n\n" + Accent.Render("Demande de transport") + "\n\n")
-			body.WriteString(field("Date", demande))
-			body.WriteString(field("Paye", paye))
+			body.WriteString("\n\n" + Accent.Render(i18n.T("Transport request")) + "\n\n")
+			body.WriteString(field(i18n.T("Date"), demande))
+			body.WriteString(field(i18n.T("Paid"), paye))
 		}
 		return title, body.String()
 	}
 
-	body.WriteString(field("Nom", nom))
-	body.WriteString(field("Prenom", prenom))
+	body.WriteString(field(i18n.T("Last name"), nom))
+	body.WriteString(field(i18n.T("First name"), prenom))
 	// "2026-12-31T00:00:00" -> "2026-12-31"
 	expire, _, _ := strings.Cut(m.setram.DateExpiration, "T")
-	body.WriteString(field("Expire le", expire))
+	body.WriteString(field(i18n.T("Expires"), expire))
 	body.WriteString("\n")
 
 	qr, err := renderQR(m.setram.QRCode)
 	if err != nil {
-		body.WriteString(Danger.Render("QR code impossible a afficher."))
+		body.WriteString(Danger.Render(i18n.T("Cannot display the QR code.")))
 		return title, body.String()
 	}
 	// Inner width of the panel drawn by contentView: a wider QR code would be
 	// wrapped, hence unreadable.
 	inner := max(m.width-4, 60) - 4
 	if w := lipgloss.Width(qr); w > inner {
-		body.WriteString(Warning.Render("Fenetre trop etroite pour le QR code, agrandissez-la."))
+		body.WriteString(Warning.Render(i18n.T("Window too narrow for the QR code, make it wider.")))
 		return title, body.String()
 	}
 	if strings.Count(body.String()+qr, "\n")+1 > m.visibleHeight() {
-		body.WriteString(Warning.Render("Agrandissez la fenetre pour voir le QR code en entier.") + "\n\n")
+		body.WriteString(Warning.Render(i18n.T("Make the window taller to see the whole QR code.")) + "\n\n")
 	}
 	body.WriteString(qr)
 	return title, body.String()

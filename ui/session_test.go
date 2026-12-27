@@ -65,9 +65,9 @@ func TestLoginErrorStaysOnForm(t *testing.T) {
 	m.inputs[0].SetValue("u1")
 	m.inputs[1].SetValue("bad")
 	m.state = stateLoading
-	got, _ := m.Update(msgLoginDone{err: errString("identifiants incorrects")})
+	got, _ := m.Update(msgLoginDone{err: errString("wrong student ID or password")})
 	m = got.(Model)
-	if m.state != stateLogin || m.errMsg != "identifiants incorrects" {
+	if m.state != stateLogin || m.errMsg != "wrong student ID or password" {
 		t.Fatalf("state=%v err=%q", m.state, m.errMsg)
 	}
 	if m.inputs[0].Value() != "u1" || m.inputs[1].Value() != "" || m.focusIdx != 1 {
