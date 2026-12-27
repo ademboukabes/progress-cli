@@ -16,8 +16,7 @@
 <p align="center">Check your <b>PROGRES (WebEtu)</b> grades right from the terminal, without opening the mobile app.</p>
 
 <p align="center">
-  <img src="docs/menu.svg" alt="Main menu" width="420">
-  <img src="docs/notes.svg" alt="Exam grades" width="620">
+  <img src="docs/demo.gif" alt="progress-cli demo: login, grades, transcript, SETRAM card and switching to French" width="760">
 </p>
 
 ## Features
@@ -32,9 +31,6 @@
 - Remembered session: no need to log in every time
 - Works on macOS, Linux and Windows, as a single binary
 
-<p align="center">
-  <img src="docs/releve.svg" alt="Transcript and annual summary" width="620">
-</p>
 
 > The interface is in **English** by default and also available in **French**: run `progress --lang fr`, set `PROGRESS_LANG=fr`, press `Ctrl+L` on the login screen, or pick *Langue : Français* in the menu. Your choice is saved.
 
@@ -112,7 +108,7 @@ progress --help      # show help
 - **Log out** in the menu deletes that file.
 - The app only talks to the official PROGRES servers: `progres.mesrs.dz`, or `api-webetu.mesrs.dz` (used by the official app) when the first one does not answer.
 
-> The screenshots above use fictional data.
+> The demo above uses fictional data from a local fake server (`demo/server`), not a real account.
 
 ## FAQ
 
@@ -126,6 +122,7 @@ The PROGRES server sometimes drops connections. The app already retries automati
 
 ```bash
 make test    # go vet + tests
+vhs demo/demo.tape   # re-record docs/demo.gif (see the file header)
 make build   # build ./progress
 ```
 

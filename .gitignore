@@ -5,3 +5,4 @@ progress
 .env
 session.json
 dist/
+progress-demo
