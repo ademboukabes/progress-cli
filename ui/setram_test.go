@@ -6,8 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"progress-cli/api"
-	"progress-cli/models"
+	"github.com/ademboukabes/progress-cli/api"
+	"github.com/ademboukabes/progress-cli/models"
 )
 
 func setramModel(t *testing.T) Model {

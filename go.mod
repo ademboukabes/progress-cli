@@ -1,4 +1,4 @@
-module progress-cli
+module github.com/ademboukabes/progress-cli
 
 go 1.27.1
 

@@ -13,9 +13,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"progress-cli/api"
-	"progress-cli/config"
-	"progress-cli/models"
+	"github.com/ademboukabes/progress-cli/api"
+	"github.com/ademboukabes/progress-cli/config"
+	"github.com/ademboukabes/progress-cli/models"
 )
 
 // ---------------------------------------------------------------------------

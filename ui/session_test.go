@@ -9,9 +9,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"progress-cli/api"
-	"progress-cli/config"
-	"progress-cli/models"
+	"github.com/ademboukabes/progress-cli/api"
+	"github.com/ademboukabes/progress-cli/config"
+	"github.com/ademboukabes/progress-cli/models"
 )
 
 func fakeJWT(t *testing.T, exp time.Time) string {

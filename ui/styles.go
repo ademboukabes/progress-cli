@@ -7,6 +7,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
+// Version is shown in the logo. It is set by main from the build version.
+var Version = "dev"
+
 // ---------------------------------------------------------------------------
 // Palette
 // ---------------------------------------------------------------------------
@@ -127,7 +130,7 @@ func Logo() string {
 
 	sub := lipgloss.NewStyle().
 		Foreground(colorMuted).
-		Render(" WebEtu CLI  —  v1.0")
+		Render(" WebEtu CLI  —  " + Version)
 
 	return badge + sub
 }

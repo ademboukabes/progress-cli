@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"progress-cli/models"
+	"github.com/ademboukabes/progress-cli/models"
 )
 
 // defaultHosts are the two official addresses of the same PROGRES API:
