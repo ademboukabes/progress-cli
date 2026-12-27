@@ -62,7 +62,7 @@ Without installing: `make run`
 - Your password is **never stored**.
 - Only the session token is saved, in `~/.config/progress-cli/session.json` (readable by you only).
 - **Se deconnecter** (log out) in the menu deletes that file.
-- The app only talks to the official server, `progres.mesrs.dz`.
+- The app only talks to the official PROGRES servers: `progres.mesrs.dz`, or `api-webetu.mesrs.dz` (used by the official app) when the first one does not answer.
 
 > The screenshots above use fictional data.
 

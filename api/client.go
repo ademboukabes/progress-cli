@@ -9,12 +9,22 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"progress-cli/models"
 )
 
-const baseURL = "https://progres.mesrs.dz"
+// defaultHosts are the two official addresses of the same PROGRES API:
+// progres.mesrs.dz, and api-webetu.mesrs.dz, which the official app uses.
+// When one refuses the connection, the other usually answers.
+var defaultHosts = []string{"https://progres.mesrs.dz", "https://api-webetu.mesrs.dz"}
+
+// maxAttempts is how many times a request is sent when the connection fails.
+const maxAttempts = 3
+
+// retryDelay is the pause before trying again.
+var retryDelay = 300 * time.Millisecond
 
 // ErrUnauthorized is returned when the stored token is no longer accepted.
 var ErrUnauthorized = errors.New("session expirée, veuillez vous reconnecter")
@@ -23,7 +33,9 @@ var ErrUnauthorized = errors.New("session expirée, veuillez vous reconnecter")
 type Client struct {
 	http  *http.Client
 	token string
-	base  string
+	hosts []string
+	// preferred is the index in hosts of the last host that answered.
+	preferred atomic.Int32
 }
 
 // NewClient creates a new API client with sensible timeouts.
@@ -35,8 +47,8 @@ func NewClient() *Client {
 		CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384},
 	}
 	return &Client{
-		http: &http.Client{Timeout: 20 * time.Second, Transport: transport},
-		base: baseURL,
+		http:  &http.Client{Timeout: 20 * time.Second, Transport: transport},
+		hosts: defaultHosts,
 	}
 }
 
@@ -55,11 +67,13 @@ func (c *Client) Login(username, password string) (string, error) {
 		"username": username,
 		"password": password,
 	})
-	resp, err := c.http.Post(
-		c.base+"/api/authentication/v1/",
-		"application/json",
-		bytes.NewReader(body),
-	)
+	resp, err := c.do(func(host string) (*http.Request, error) {
+		req, err := http.NewRequest("POST", host+"/api/authentication/v1/", bytes.NewReader(body))
+		if err == nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		return req, err
+	})
 	if err != nil {
 		return "", fmt.Errorf("connexion impossible: %w", err)
 	}
@@ -128,15 +142,41 @@ func indexByte(s string, b byte) int {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-func (c *Client) get(path string) ([]byte, error) {
-	req, err := http.NewRequest("GET", c.base+path, nil)
-	if err != nil {
-		return nil, err
+// do sends the request built by newReq. When the connection fails (refused
+// TLS handshake, timeout...), it tries again, switching to the other host each
+// time, and remembers the host that answered. A response from the server, even
+// an error status, is returned as is: retrying would not change it.
+func (c *Client) do(newReq func(host string) (*http.Request, error)) (*http.Response, error) {
+	var lastErr error
+	start := int(c.preferred.Load())
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if attempt > 0 {
+			time.Sleep(retryDelay)
+		}
+		i := (start + attempt) % len(c.hosts)
+		req, err := newReq(c.hosts[i])
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.http.Do(req)
+		if err == nil {
+			c.preferred.Store(int32(i))
+			return resp, nil
+		}
+		lastErr = err
 	}
-	req.Header.Set("authorization", c.token)
-	req.Header.Set("Accept", "application/json")
+	return nil, lastErr
+}
 
-	resp, err := c.http.Do(req)
+func (c *Client) get(path string) ([]byte, error) {
+	resp, err := c.do(func(host string) (*http.Request, error) {
+		req, err := http.NewRequest("GET", host+path, nil)
+		if err == nil {
+			req.Header.Set("authorization", c.token)
+			req.Header.Set("Accept", "application/json")
+		}
+		return req, err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("requête échouée: %w", err)
 	}
