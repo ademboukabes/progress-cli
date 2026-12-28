@@ -93,8 +93,7 @@ type Model struct {
 	height int
 
 	// state machine
-	state     appState
-	prevState appState
+	state appState
 
 	// api
 	client *api.Client
@@ -667,9 +666,19 @@ func (m Model) View() string {
 // ---------------------------------------------------------------------------
 
 func (m Model) viewLogin() string {
-	w := m.width
-	if w < 60 {
-		w = 60
+	full := m.renderLogin(false)
+	if m.height > 0 && lipgloss.Height(full) > m.height {
+		full = m.renderLogin(true)
+	}
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, full)
+}
+
+// renderLogin draws the login card. compact drops blank lines and padding so
+// the whole card fits in a short terminal such as 80x24.
+func (m Model) renderLogin(compact bool) string {
+	gap, padY := "\n\n", 2
+	if compact {
+		gap, padY = "\n", 0
 	}
 
 	logo := Logo()
@@ -701,7 +710,7 @@ func (m Model) viewLogin() string {
 
 	form := strings.Builder{}
 	form.WriteString(fieldLabel.Render(i18n.T("Student ID")) + "\n")
-	form.WriteString(uStyle.Render(m.inputs[0].View()) + "\n\n")
+	form.WriteString(uStyle.Render(m.inputs[0].View()) + gap)
 	form.WriteString(fieldLabel.Render(i18n.T("Password")) + "\n")
 	form.WriteString(pStyle.Render(m.inputs[1].View()) + "\n")
 
@@ -713,31 +722,29 @@ func (m Model) viewLogin() string {
 		Foreground(colorBg).
 		Background(colorAccent).
 		Bold(true).
-		Padding(0, 4).
-		MarginTop(1)
-	form.WriteString("\n\n" + submitStyle.Render("  "+i18n.T("Log in")+"  "))
+		Padding(0, 4)
+	form.WriteString(gap + "\n" + submitStyle.Render("  "+i18n.T("Log in")+"  "))
 
 	card := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(colorBorder).
-		Padding(2, 4).
+		Padding(padY, 4).
 		Width(52).
 		Render(
-			logo + "\n\n" +
-				tagline + "\n\n" +
-				Divider(44) + "\n\n" +
+			logo + gap +
+				tagline + gap +
+				Divider(44) + gap +
 				form.String(),
 		)
 
-	help := HelpBar(
+	help := FitHelpBar(m.width,
 		Key("Tab", i18n.T("next field")),
 		Key("Enter", i18n.T("submit")),
 		Key("Ctrl+L", langSwitchHint()),
 		Key("Ctrl+C", i18n.T("quit")),
 	)
 
-	full := lipgloss.JoinVertical(lipgloss.Left, card, help)
-	return lipgloss.Place(w, m.height, lipgloss.Center, lipgloss.Center, full)
+	return lipgloss.JoinVertical(lipgloss.Center, card, help)
 }
 
 // ---------------------------------------------------------------------------
@@ -765,6 +772,19 @@ func (m Model) viewMenu() string {
 	if len(m.dias) == 0 {
 		return m.viewLoading()
 	}
+	full := m.renderMenu(false)
+	if m.height > 0 && lipgloss.Height(full) > m.height {
+		full = m.renderMenu(true)
+	}
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, full)
+}
+
+// renderMenu draws the main menu card; compact works like in renderLogin.
+func (m Model) renderMenu(compact bool) string {
+	gap, padY := "\n\n", 1
+	if compact {
+		gap, padY = "\n", 0
+	}
 
 	dia := m.dias[m.selDia]
 	fullName := m.individu.PrenomLatin + " " + m.individu.NomLatin
@@ -775,7 +795,7 @@ func (m Model) viewMenu() string {
 	header := lipgloss.JoinVertical(lipgloss.Left,
 		Logo(),
 		Spacer(1),
-		SessionBar(fullName, dia.AnneeAcademiqueCode, 52),
+		SessionBar(fullName, dia.AnneeAcademiqueCode, 50),
 	)
 
 	// Menu items
@@ -808,24 +828,23 @@ func (m Model) viewMenu() string {
 	card := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(colorBorder).
-		Padding(1, 2).
+		Padding(padY, 2).
 		Width(56).
 		Render(
-			header + "\n\n" +
-				Divider(50) + "\n\n" +
-				menuLines.String() + "\n" +
+			header + gap +
+				Divider(50) + gap +
+				menuLines.String() + strings.TrimPrefix(gap, "\n") +
 				Divider(50) + "\n" +
 				diaInfo,
 		)
 
-	help := HelpBar(
+	help := FitHelpBar(m.width,
 		Key("j/k", i18n.T("navigate")),
 		Key("Enter", i18n.T("select")),
 		Key("q", i18n.T("quit")),
 	)
 
-	full := lipgloss.JoinVertical(lipgloss.Left, card, help)
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, full)
+	return lipgloss.JoinVertical(lipgloss.Center, card, help)
 }
 
 // ---------------------------------------------------------------------------

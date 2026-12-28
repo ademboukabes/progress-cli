@@ -192,11 +192,18 @@ func HelpBar(hints ...string) string {
 		Foreground(colorMuted).
 		PaddingTop(1)
 
-	parts := make([]string, len(hints))
-	for i, h := range hints {
-		parts[i] = h
+	return style.Render(strings.Join(hints, "   "))
+}
+
+// FitHelpBar is HelpBar for a terminal of the given width: it drops hints
+// from the end until the bar fits, so it never widens the screen.
+func FitHelpBar(width int, hints ...string) string {
+	for n := len(hints); n > 1; n-- {
+		if bar := HelpBar(hints[:n]...); width <= 0 || lipgloss.Width(bar) <= width {
+			return bar
+		}
 	}
-	return style.Render(strings.Join(parts, "   "))
+	return HelpBar(hints[:min(1, len(hints))]...)
 }
 
 // Key renders a keyboard shortcut label.
