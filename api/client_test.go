@@ -98,8 +98,15 @@ func TestAllHostsDown(t *testing.T) {
 	retryDelay = 0
 	c := NewClient()
 	c.hosts = []string{deadHost(t), deadHost(t)}
-	if _, err := c.GetGroups(1); err == nil {
+	_, err := c.GetGroups(1)
+	if err == nil {
 		t.Fatal("expected an error when no host answers")
+	}
+	if msg := err.Error(); !strings.Contains(msg, "cannot reach the PROGRES server") || strings.Contains(msg, "http://") {
+		t.Errorf("want a plain message without the URL, got %q", msg)
+	}
+	if _, err := c.Login("u", "p"); err == nil || strings.Contains(err.Error(), "http://") {
+		t.Errorf("login: want a plain message without the URL, got %v", err)
 	}
 }
 

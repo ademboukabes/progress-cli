@@ -54,7 +54,7 @@ Each release also has a `checksums.txt` file to verify your download.
 
 ### With Go
 
-Requires [Go](https://go.dev/dl/) 1.27 or newer.
+Requires [Go](https://go.dev/dl/) 1.27.5 or newer.
 
 ```bash
 go install github.com/ademboukabes/progress-cli/cmd/progress@latest

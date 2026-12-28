@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sync/atomic"
 	"time"
 
@@ -82,7 +83,7 @@ func (c *Client) Login(username, password string) (string, error) {
 		return req, err
 	})
 	if err != nil {
-		return "", fmt.Errorf(i18n.T("cannot connect: %w"), err)
+		return "", unreachable(err)
 	}
 	defer resp.Body.Close()
 
@@ -175,6 +176,16 @@ func (c *Client) do(newReq func(host string) (*http.Request, error)) (*http.Resp
 	return nil, lastErr
 }
 
+// unreachable explains a connection failure in plain words. The URL is left
+// out: the low-level cause is enough for a bug report.
+func unreachable(err error) error {
+	var uerr *url.Error
+	if errors.As(err, &uerr) {
+		err = uerr.Err
+	}
+	return fmt.Errorf(i18n.T("cannot reach the PROGRES server, it may be down or busy. Try again in a few minutes.\n\nDetails: %w"), err)
+}
+
 func (c *Client) get(path string) ([]byte, error) {
 	resp, err := c.do(func(host string) (*http.Request, error) {
 		req, err := http.NewRequest("GET", host+path, nil)
@@ -185,7 +196,7 @@ func (c *Client) get(path string) ([]byte, error) {
 		return req, err
 	})
 	if err != nil {
-		return nil, fmt.Errorf(i18n.T("request failed: %w"), err)
+		return nil, unreachable(err)
 	}
 	defer resp.Body.Close()
 
