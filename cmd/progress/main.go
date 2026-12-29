@@ -13,9 +13,6 @@ import (
 	"github.com/ademboukabes/progress-cli/internal/ui"
 )
 
-// version is set at build time with -ldflags "-X main.version=v1.2.3".
-var version = "dev"
-
 const usage = `progress — check your PROGRES (WebEtu) grades from the terminal
 
 Usage:
@@ -39,7 +36,7 @@ func main() {
 		args = args[1:]
 		switch {
 		case arg == "-v" || arg == "--version" || arg == "version":
-			fmt.Println("progress", version)
+			fmt.Println("progress", buildVersion())
 			return
 		case arg == "-h" || arg == "--help" || arg == "help":
 			fmt.Print(usage)
@@ -58,7 +55,7 @@ func main() {
 
 	setLanguage(langFlag)
 
-	ui.Version = version
+	ui.Version = buildVersion()
 	client := api.NewClient()
 	model := ui.NewModel(client)
 
