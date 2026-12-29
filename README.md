@@ -35,22 +35,42 @@
 
 ### Download a binary (no Go needed)
 
-Get the archive for your system from the [latest release](https://github.com/ademboukabes/progress-cli/releases/latest):
+Copy the lines for your system into a terminal. They download the latest release and extract the `progress` program into the current folder.
 
-| System | File |
-|---|---|
-| macOS (Apple Silicon) | `progress_<version>_darwin_arm64.tar.gz` |
-| macOS (Intel) | `progress_<version>_darwin_amd64.tar.gz` |
-| Linux (x86-64) | `progress_<version>_linux_amd64.tar.gz` |
-| Linux (ARM64) | `progress_<version>_linux_arm64.tar.gz` |
-| Windows | `progress_<version>_windows_amd64.zip` |
+**macOS (Apple Silicon: M1, M2, M3…)**
 
-Then extract it and run `progress` (`progress.exe` on Windows).
+```bash
+curl -fsSL https://github.com/ademboukabes/progress-cli/releases/latest/download/progress_darwin_arm64.tar.gz | tar xz progress
+xattr -d com.apple.quarantine progress 2>/dev/null
+./progress
+```
 
-On macOS, the binary is not signed: if macOS blocks it, run
-`xattr -d com.apple.quarantine progress` once.
+**macOS (Intel)**
 
-Each release also has a `checksums.txt` file to verify your download.
+```bash
+curl -fsSL https://github.com/ademboukabes/progress-cli/releases/latest/download/progress_darwin_amd64.tar.gz | tar xz progress
+xattr -d com.apple.quarantine progress 2>/dev/null
+./progress
+```
+
+The `xattr` line is needed once: the binary is not signed, so macOS would otherwise block it.
+
+**Linux (x86-64)**
+
+```bash
+curl -fsSL https://github.com/ademboukabes/progress-cli/releases/latest/download/progress_linux_amd64.tar.gz | tar xz progress
+./progress
+```
+
+For ARM64 (Raspberry Pi…), use `progress_linux_arm64.tar.gz`.
+
+**Windows**
+
+Download [progress_windows_amd64.zip](https://github.com/ademboukabes/progress-cli/releases/latest/download/progress_windows_amd64.zip), extract it, then run `progress.exe` from a terminal (PowerShell or Windows Terminal). If SmartScreen warns you, click *More info* then *Run anyway*: the binary is not signed.
+
+To run `progress` from any folder, move it into a folder of your `PATH`, for example `sudo mv progress /usr/local/bin/` on macOS and Linux.
+
+Each [release](https://github.com/ademboukabes/progress-cli/releases/latest) also has a `checksums.txt` file to verify your download.
 
 ### With Go
 
@@ -60,7 +80,7 @@ Requires [Go](https://go.dev/dl/) 1.27.5 or newer.
 go install github.com/ademboukabes/progress-cli/cmd/progress@latest
 ```
 
-This installs `progress` in `$(go env GOPATH)/bin`. Make sure that folder is in your `PATH`.
+This installs `progress` in `$(go env GOPATH)/bin`. Make sure that folder is in your `PATH`. If Go says `switching to go1.27.5`, that is normal: it downloads the Go version the project needs.
 
 ### From source
 
