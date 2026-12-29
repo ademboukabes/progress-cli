@@ -135,6 +135,8 @@ The demo GIF is recorded with [VHS](https://github.com/charmbracelet/vhs) agains
 
 To add a language, copy `i18n/fr.go`: each English message maps to its translation, and missing ones fall back to English.
 
+How the PROGRES API works (hosts, login, endpoints, response fields) is described in [docs/API.md](docs/API.md).
+
 Releases are built by [GoReleaser](https://goreleaser.com) when a `v*` tag is pushed.
 
 ## Disclaimer
@@ -148,6 +150,7 @@ api/           HTTP client for the PROGRES API
 cmd/progress/  the progress command
 config/        session and settings files
 demo/          fake server and script for the README demo
+docs/          API notes, logo, demo GIF
 i18n/          English and French messages
 models/        data types
 ui/            terminal interface (Bubble Tea)
