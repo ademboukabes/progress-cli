@@ -106,11 +106,3 @@ type SetramCard struct {
 	DateDemande    string `json:"dateDemandeTransport"`
 	Paye           bool   `json:"transportPayed"`
 }
-
-// Session holds the runtime state of the authenticated user.
-type Session struct {
-	Token    string
-	UUID     string
-	Dias     []Dia
-	Individu IndividuInfo
-}

@@ -218,30 +218,30 @@ func NewModel(client *api.Client) Model {
 	}
 
 	// Try to restore saved session
-	creds, err := config.Load()
-	if err == nil && creds.Username != "" {
-		m.inputs[0].SetValue(creds.Username)
+	saved, err := config.LoadSession()
+	if err == nil && saved.Username != "" {
+		m.inputs[0].SetValue(saved.Username)
 	}
-	if err == nil && creds.Token != "" && api.TokenExpired(creds.Token, time.Now()) {
+	if err == nil && saved.Token != "" && api.TokenExpired(saved.Token, time.Now()) {
 		// Do not even try: the server would answer 401.
-		_ = config.Clear()
+		_ = config.ClearSession()
 		m.errMsg = api.ErrUnauthorized.Error()
-		if creds.Username != "" {
+		if saved.Username != "" {
 			m.focusIdx = 1
 			m.inputs[0].Blur()
 			m.inputs[1].Focus()
 		}
-	} else if err == nil && creds.Token != "" {
-		m.token = creds.Token
-		m.uuid = creds.UUID
+	} else if err == nil && saved.Token != "" {
+		m.token = saved.Token
+		m.uuid = saved.UUID
 		if !api.IsUUID(m.uuid) {
-			if uuid, err := api.TokenUUID(creds.Token); err == nil {
+			if uuid, err := api.TokenUUID(saved.Token); err == nil {
 				m.uuid = uuid
-				creds.UUID = uuid
-				_ = config.Save(creds)
+				saved.UUID = uuid
+				_ = config.SaveSession(saved)
 			}
 		}
-		m.client.SetToken(creds.Token)
+		m.client.SetToken(saved.Token)
 		m.loading = i18n.T("Restoring your session...")
 		m.state = stateLoading
 	}
@@ -524,7 +524,7 @@ func (m Model) menuSelect() (Model, tea.Cmd) {
 	case menuLang:
 		toggleLang()
 	case menuLogout:
-		_ = config.Clear()
+		_ = config.ClearSession()
 		return m, tea.Quit
 	}
 	return m, nil
@@ -537,7 +537,7 @@ func (m Model) menuSelect() (Model, tea.Cmd) {
 func (m Model) fail(err error) (Model, tea.Cmd) {
 	if errors.Is(err, api.ErrUnauthorized) {
 		err = api.ErrUnauthorized // drop wrapping context, the message says it all
-		_ = config.Clear()
+		_ = config.ClearSession()
 		m.dias = nil
 		m.token = ""
 		m.client.SetToken("")
@@ -605,7 +605,7 @@ func (m Model) doLogin() (Model, tea.Cmd) {
 		if err != nil {
 			return msgLoginDone{err: err}
 		}
-		_ = config.Save(config.Credentials{
+		_ = config.SaveSession(config.Session{
 			Username: username,
 			Token:    token,
 			UUID:     uuid,

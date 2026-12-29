@@ -1,3 +1,6 @@
+// Package config stores the app's files in ~/.config/progress-cli:
+// session.json (the login token, never the password) and settings.json
+// (preferences). Both are readable by their owner only.
 package config
 
 import (
@@ -6,57 +9,68 @@ import (
 	"path/filepath"
 )
 
-// Credentials stores saved login information.
-type Credentials struct {
-	Username string `json:"username"`
-	Token    string `json:"token"`
-	UUID     string `json:"uuid"`
-}
-
-func configPath() (string, error) {
+// dir returns the config directory, creating it when needed.
+func dir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(home, ".config", "progress-cli")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	d := filepath.Join(home, ".config", "progress-cli")
+	if err := os.MkdirAll(d, 0o700); err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "session.json"), nil
+	return d, nil
 }
 
-// Save writes credentials to disk for session persistence.
-func Save(creds Credentials) error {
-	path, err := configPath()
+// path returns the full path of a file in the config directory.
+func path(name string) (string, error) {
+	d, err := dir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, name), nil
+}
+
+// writeJSON saves v as indented JSON with mode 0600. It writes a temporary
+// file and renames it, so a crash never leaves a half-written file and an
+// existing file with wider permissions is replaced, not reused.
+func writeJSON(name string, v any) error {
+	p, err := path(name)
 	if err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(creds, "", "  ")
+	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0600)
-}
-
-// Load reads saved credentials from disk.
-func Load() (Credentials, error) {
-	path, err := configPath()
-	if err != nil {
-		return Credentials{}, err
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return Credentials{}, err
-	}
-	var creds Credentials
-	return creds, json.Unmarshal(data, &creds)
-}
-
-// Clear removes the saved session.
-func Clear() error {
-	path, err := configPath()
+	tmp, err := os.CreateTemp(filepath.Dir(p), name+".*.tmp")
 	if err != nil {
 		return err
 	}
-	return os.Remove(path)
+	defer os.Remove(tmp.Name()) // no-op once renamed
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), p)
+}
+
+// readJSON loads a file of the config directory into v.
+func readJSON(name string, v any) error {
+	p, err := path(name)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, v)
 }
