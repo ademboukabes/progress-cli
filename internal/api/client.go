@@ -84,7 +84,7 @@ func (c *Client) Login(username, password string) (string, error) {
 	if err != nil {
 		return "", unreachable(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode == http.StatusUnauthorized {
 		return "", errors.New(i18n.T("wrong student ID or password"))
@@ -157,7 +157,7 @@ func (c *Client) get(path string) ([]byte, error) {
 	if err != nil {
 		return nil, unreachable(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode == http.StatusUnauthorized {
 		return nil, ErrUnauthorized

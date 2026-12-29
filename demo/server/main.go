@@ -104,6 +104,13 @@ var groups = []any{
 var setram = map[string]any{"qrCodeCardSetram": "DEMO-PROGRESS-CLI-NOT-A-REAL-CARD",
 	"dateExpirationCardSetram": "2026-08-31", "dateDemandeTransport": "2025-10-01", "transportPayed": true}
 
+// reply writes v as the JSON response.
+func reply(w http.ResponseWriter, v any) {
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("writing response: %v", err)
+	}
+}
+
 func main() {
 	routes := map[string]any{
 		"/individu": individu, "/dias": dias, "/noteExamens": notes, "/notesCC": notesCC,
@@ -112,21 +119,21 @@ func main() {
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/api/authentication/v1/" {
-			json.NewEncoder(w).Encode(map[string]string{"token": token()})
+			reply(w, map[string]string{"token": token()})
 			return
 		}
 		if strings.Contains(r.URL.Path, "/getCardeTransportSetram/") {
-			json.NewEncoder(w).Encode(setram)
+			reply(w, setram)
 			return
 		}
 		// Older year: no data, like a real account.
 		if strings.Contains(r.URL.Path, "/101") {
-			json.NewEncoder(w).Encode([]any{})
+			reply(w, []any{})
 			return
 		}
 		for suffix, body := range routes {
 			if strings.HasSuffix(r.URL.Path, suffix) {
-				json.NewEncoder(w).Encode(body)
+				reply(w, body)
 				return
 			}
 		}
