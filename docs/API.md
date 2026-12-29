@@ -13,7 +13,7 @@ The same API answers on two hosts:
 | `https://progres.mesrs.dz` | Main host |
 | `https://api-webetu.mesrs.dz` | Used by the official app |
 
-Either host sometimes refuses connections. When that happens, retry on the other one. See `do` in [`api/client.go`](../api/client.go).
+Either host sometimes refuses connections. When that happens, retry on the other one. See `do` in [`internal/api/client.go`](../internal/api/client.go).
 
 ### TLS handshake failures
 

@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/ademboukabes/progress-cli/i18n"
+	"github.com/ademboukabes/progress-cli/internal/i18n"
 )
 
 // bodyNotes renders the exam grades, regular session then make-up session.

@@ -133,7 +133,7 @@ make build   # build ./progress
 
 The demo GIF is recorded with [VHS](https://github.com/charmbracelet/vhs) against a fake server: see the header of `demo/demo.tape` for the steps.
 
-To add a language, copy `i18n/fr.go`: each English message maps to its translation, and missing ones fall back to English.
+To add a language, copy `internal/i18n/fr.go`: each English message maps to its translation, and missing ones fall back to English.
 
 How the PROGRES API works (hosts, login, endpoints, response fields) is described in [docs/API.md](docs/API.md).
 
@@ -146,14 +146,14 @@ This is an **unofficial** project. It is not affiliated with, endorsed by, or su
 ## Project structure
 
 ```
-api/           HTTP client for the PROGRES API
-cmd/progress/  the progress command
-config/        session and settings files
-demo/          fake server and script for the README demo
-docs/          API notes, logo, demo GIF
-i18n/          English and French messages
-models/        data types
-ui/            terminal interface (Bubble Tea)
+cmd/progress/     the progress command
+internal/api/     HTTP client for the PROGRES API, token parsing
+internal/config/  session and settings files
+internal/i18n/    English and French messages
+internal/models/  API response types
+internal/ui/      terminal interface (Bubble Tea), one file per screen
+demo/             fake server and script for the README demo
+docs/             API notes, logo, demo GIF
 ```
 
 ## License

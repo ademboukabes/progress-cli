@@ -7,9 +7,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/ademboukabes/progress-cli/api"
-	"github.com/ademboukabes/progress-cli/config"
-	"github.com/ademboukabes/progress-cli/i18n"
+	"github.com/ademboukabes/progress-cli/internal/api"
+	"github.com/ademboukabes/progress-cli/internal/config"
+	"github.com/ademboukabes/progress-cli/internal/i18n"
 )
 
 // doLogin sends the credentials in the background, then saves the session:

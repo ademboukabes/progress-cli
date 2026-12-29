@@ -5,7 +5,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/ademboukabes/progress-cli/i18n"
+	"github.com/ademboukabes/progress-cli/internal/i18n"
 )
 
 // viewLoading renders the spinner with the current loading message.
