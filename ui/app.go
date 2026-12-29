@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -223,7 +222,7 @@ func NewModel(client *api.Client) Model {
 	if err == nil && creds.Username != "" {
 		m.inputs[0].SetValue(creds.Username)
 	}
-	if err == nil && creds.Token != "" && tokenExpired(creds.Token) {
+	if err == nil && creds.Token != "" && api.TokenExpired(creds.Token, time.Now()) {
 		// Do not even try: the server would answer 401.
 		_ = config.Clear()
 		m.errMsg = api.ErrUnauthorized.Error()
@@ -235,10 +234,10 @@ func NewModel(client *api.Client) Model {
 	} else if err == nil && creds.Token != "" {
 		m.token = creds.Token
 		m.uuid = creds.UUID
-		if !looksLikeUUID(m.uuid) {
-			if claims, err := api.ParseJWTClaims(creds.Token); err == nil {
-				m.uuid = extractUUID(claims)
-				creds.UUID = m.uuid
+		if !api.IsUUID(m.uuid) {
+			if uuid, err := api.TokenUUID(creds.Token); err == nil {
+				m.uuid = uuid
+				creds.UUID = uuid
 				_ = config.Save(creds)
 			}
 		}
@@ -602,12 +601,10 @@ func (m Model) doLogin() (Model, tea.Cmd) {
 		if err != nil {
 			return msgLoginDone{err: err}
 		}
-		claims, err := api.ParseJWTClaims(token)
+		uuid, err := api.TokenUUID(token)
 		if err != nil {
 			return msgLoginDone{err: err}
 		}
-		// PROGRES JWT: try multiple candidate fields for the UUID
-		uuid := extractUUID(claims)
 		_ = config.Save(config.Credentials{
 			Username: username,
 			Token:    token,
@@ -1249,20 +1246,6 @@ func (m *Model) scrollBy(delta int) {
 // Utility
 // ---------------------------------------------------------------------------
 
-// tokenExpired reports whether the JWT's exp claim is in the past. A token
-// whose expiry cannot be read is left to the server to judge.
-func tokenExpired(token string) bool {
-	claims, err := api.ParseJWTClaims(token)
-	if err != nil {
-		return false
-	}
-	var exp float64
-	if json.Unmarshal(claims["exp"], &exp) != nil || exp == 0 {
-		return false
-	}
-	return time.Now().After(time.Unix(int64(exp), 0))
-}
-
 // langSwitchHint names the language Ctrl+L switches to, in that language.
 func langSwitchHint() string {
 	if i18n.Current() == i18n.FR {
@@ -1277,61 +1260,4 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return string(runes[:n-1]) + "…"
-}
-
-// extractUUID tries every known JWT field that PROGRES might use to store the student UUID.
-// The field name varies across API versions. Priority order matches the PROGRES API docs.
-func extractUUID(claims map[string]json.RawMessage) string {
-	// Priority: explicit uuid field first, then sub (which might be username), then others
-	priority := []string{
-		"uuid",        // Explicitly documented in PROGRES API
-		"sub",         // RFC 7519 subject — may be username OR uuid depending on server
-		"identifiant", // PROGRES-specific variant
-		"userId",
-		"user_id",
-		"uid",
-		"id",
-	}
-
-	type candidate struct {
-		key string
-		val string
-	}
-	var found []candidate
-
-	for _, key := range priority {
-		raw, ok := claims[key]
-		if !ok {
-			continue
-		}
-		var s string
-		if json.Unmarshal(raw, &s) == nil && s != "" {
-			found = append(found, candidate{key, s})
-		}
-		var n int64
-		if json.Unmarshal(raw, &n) == nil && n != 0 {
-			found = append(found, candidate{key, fmt.Sprintf("%d", n)})
-		}
-	}
-
-	// Prefer UUID-shaped values (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)
-	for _, c := range found {
-		if looksLikeUUID(c.val) {
-			return c.val
-		}
-	}
-
-	// Fallback: return first non-empty value found
-	if len(found) > 0 {
-		return found[0].val
-	}
-	return ""
-}
-
-// looksLikeUUID returns true when s is in standard UUID format (36 chars with dashes at 8,13,18,23).
-func looksLikeUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	return s[8] == '-' && s[13] == '-' && s[18] == '-' && s[23] == '-'
 }

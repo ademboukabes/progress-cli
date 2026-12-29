@@ -23,18 +23,6 @@ func fakeJWT(t *testing.T, exp time.Time) string {
 	return "e30." + base64.RawURLEncoding.EncodeToString(payload) + ".sig"
 }
 
-func TestTokenExpired(t *testing.T) {
-	if !tokenExpired(fakeJWT(t, time.Now().Add(-time.Minute))) {
-		t.Error("past exp should be expired")
-	}
-	if tokenExpired(fakeJWT(t, time.Now().Add(time.Hour))) {
-		t.Error("future exp should not be expired")
-	}
-	if tokenExpired("not-a-jwt") {
-		t.Error("unreadable token is left to the server")
-	}
-}
-
 func TestRestoreValidSession(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	_ = config.Save(config.Credentials{Username: "u1", Token: fakeJWT(t, time.Now().Add(time.Hour))})

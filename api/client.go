@@ -3,7 +3,6 @@ package api
 import (
 	"bytes"
 	"crypto/tls"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -104,46 +103,6 @@ func (c *Client) Login(username, password string) (string, error) {
 		return "", errors.New(i18n.T("empty token received"))
 	}
 	return result.Token, nil
-}
-
-// ParseJWTClaims extracts the payload from a JWT without signature verification.
-func ParseJWTClaims(token string) (map[string]json.RawMessage, error) {
-	parts := splitN(token, ".", 3)
-	if len(parts) != 3 {
-		return nil, errors.New("malformed JWT")
-	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil, fmt.Errorf("decoding JWT: %w", err)
-	}
-	var claims map[string]json.RawMessage
-	if err := json.Unmarshal(payload, &claims); err != nil {
-		return nil, fmt.Errorf("parsing JWT: %w", err)
-	}
-	return claims, nil
-}
-
-func splitN(s, sep string, n int) []string {
-	var parts []string
-	for i := 0; i < n-1; i++ {
-		idx := indexByte(s, sep[0])
-		if idx < 0 {
-			break
-		}
-		parts = append(parts, s[:idx])
-		s = s[idx+1:]
-	}
-	parts = append(parts, s)
-	return parts
-}
-
-func indexByte(s string, b byte) int {
-	for i := 0; i < len(s); i++ {
-		if s[i] == b {
-			return i
-		}
-	}
-	return -1
 }
 
 // ---------------------------------------------------------------------------
