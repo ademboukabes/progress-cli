@@ -6,7 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	qrcode "github.com/skip2/go-qrcode"
 
-	"github.com/ademboukabes/progress-cli/i18n"
+	"github.com/ademboukabes/progress-cli/internal/i18n"
 )
 
 // bodySetram renders the student's tramway card.

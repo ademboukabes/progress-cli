@@ -6,8 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/ademboukabes/progress-cli/config"
-	"github.com/ademboukabes/progress-cli/i18n"
+	"github.com/ademboukabes/progress-cli/internal/config"
+	"github.com/ademboukabes/progress-cli/internal/i18n"
 )
 
 func TestLanguageMenuEntry(t *testing.T) {

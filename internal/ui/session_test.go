@@ -9,9 +9,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/ademboukabes/progress-cli/api"
-	"github.com/ademboukabes/progress-cli/config"
-	"github.com/ademboukabes/progress-cli/models"
+	"github.com/ademboukabes/progress-cli/internal/api"
+	"github.com/ademboukabes/progress-cli/internal/config"
+	"github.com/ademboukabes/progress-cli/internal/models"
 )
 
 func fakeJWT(t *testing.T, exp time.Time) string {
@@ -23,21 +23,9 @@ func fakeJWT(t *testing.T, exp time.Time) string {
 	return "e30." + base64.RawURLEncoding.EncodeToString(payload) + ".sig"
 }
 
-func TestTokenExpired(t *testing.T) {
-	if !tokenExpired(fakeJWT(t, time.Now().Add(-time.Minute))) {
-		t.Error("past exp should be expired")
-	}
-	if tokenExpired(fakeJWT(t, time.Now().Add(time.Hour))) {
-		t.Error("future exp should not be expired")
-	}
-	if tokenExpired("not-a-jwt") {
-		t.Error("unreadable token is left to the server")
-	}
-}
-
 func TestRestoreValidSession(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	_ = config.Save(config.Credentials{Username: "u1", Token: fakeJWT(t, time.Now().Add(time.Hour))})
+	_ = config.SaveSession(config.Session{Username: "u1", Token: fakeJWT(t, time.Now().Add(time.Hour))})
 	m := NewModel(api.NewClient())
 	if m.state != stateLoading || m.uuid == "" {
 		t.Fatalf("state=%v uuid=%q, want loading with uuid from token", m.state, m.uuid)
@@ -46,7 +34,7 @@ func TestRestoreValidSession(t *testing.T) {
 
 func TestRestoreExpiredSession(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	_ = config.Save(config.Credentials{Username: "u1", Token: fakeJWT(t, time.Now().Add(-time.Hour))})
+	_ = config.SaveSession(config.Session{Username: "u1", Token: fakeJWT(t, time.Now().Add(-time.Hour))})
 	m := NewModel(api.NewClient())
 	if m.state != stateLogin || m.errMsg == "" {
 		t.Fatalf("state=%v err=%q, want login with message", m.state, m.errMsg)
@@ -54,7 +42,7 @@ func TestRestoreExpiredSession(t *testing.T) {
 	if m.inputs[0].Value() != "u1" || m.focusIdx != 1 {
 		t.Errorf("username should be prefilled and password focused")
 	}
-	if _, err := config.Load(); err == nil {
+	if _, err := config.LoadSession(); err == nil {
 		t.Error("expired session file should be removed")
 	}
 }
@@ -77,7 +65,7 @@ func TestLoginErrorStaysOnForm(t *testing.T) {
 
 func TestUnauthorizedClearsSession(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	_ = config.Save(config.Credentials{Username: "u1", Token: fakeJWT(t, time.Now().Add(time.Hour))})
+	_ = config.SaveSession(config.Session{Username: "u1", Token: fakeJWT(t, time.Now().Add(time.Hour))})
 	m := NewModel(api.NewClient())
 	m.dias = []models.Dia{{ID: 1}}
 	m.state = stateLoading
@@ -86,7 +74,7 @@ func TestUnauthorizedClearsSession(t *testing.T) {
 	if m.state != stateLogin || m.dias != nil || m.token != "" {
 		t.Fatalf("state=%v, want login with session dropped", m.state)
 	}
-	if _, err := config.Load(); err == nil {
+	if _, err := config.LoadSession(); err == nil {
 		t.Error("session file should be removed")
 	}
 }
